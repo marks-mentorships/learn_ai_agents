@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="utf-8">
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; max-width: 860px; margin: 48px auto; padding: 0 24px; color: #1a1a1a; line-height: 1.6; }
+    h1, h2, h3 { margin-top: 2em; }
+    code { background: #f0f0f0; padding: 2px 6px; border-radius: 4px; font-size: 0.9em; }
+    pre { background: #f0f0f0; padding: 16px; border-radius: 6px; overflow-x: auto; }
+    pre code { background: none; padding: 0; }
+    blockquote { border-left: 4px solid #ccc; margin: 0; padding: 4px 16px; color: #555; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { border: 1px solid #ddd; padding: 8px 12px; text-align: left; }
+    th { background: #f0f0f0; }
+  </style>
+</head>
+
+<body>
+<h1>What is an AI agent?</h1>
+<p>A chat model answers a message. An <strong>agent</strong> is a model in a loop: it reads your goal, calls tools (read a file, run a command, query a database), looks at the result, and decides the next step until the task is done.</p>
+<pre><code>goal -&gt; think -&gt; call a tool -&gt; read the result -&gt; think -&gt; ... -&gt; answer</code></pre>
+<h2>Examples you can use today</h2>
+<ul>
+<li><strong>IDE agents:</strong> Cursor, Claude Code, Codex. They edit your repo and run your commands.</li>
+<li><strong>Warehouse agents:</strong> Snowflake Cortex, Databricks Genie. They answer questions over your tables.</li>
+</ul>
+<h2>What they are good and bad at</h2>
+<p>Good: boilerplate, YAML, refactors, first drafts of SQL, explaining unfamiliar code. Bad: knowing your business rules, knowing which table is the trusted one, and noticing that a number is wrong. Those are still your job.</p>
+<link rel="stylesheet" href="../../../assets/ask.css">
+<script src="../../../assets/ask.js"></script>
+</body>
+
+</html>

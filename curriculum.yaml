@@ -1,0 +1,38 @@
+# curriculum.yaml — Working with AI Agents demo course (lessons only, no checker yet).
+
+stages:
+  - id: stage_0_basics
+    title: "Stage 0 — Agent Basics"
+    items:
+      - id: what_is_agent
+        title: "What is an AI agent?"
+        type: lesson
+        file: lessons/stage0/what_is_agent.html
+
+      - id: context_rules
+        title: "Context, prompts and rules"
+        type: lesson
+        file: lessons/stage0/context_rules.html
+
+      - id: tools_mcp
+        title: "Tools and MCP"
+        type: lesson
+        file: lessons/stage0/tools_mcp.html
+
+  - id: stage_1_data_work
+    title: "Stage 1 — Agents for Data Work"
+    items:
+      - id: agent_dbt_snowflake
+        title: "Build a dbt model with an agent"
+        type: lesson
+        file: lessons/stage1/agent_dbt_snowflake.html
+
+      - id: verify_output
+        title: "Verify what the agent made"
+        type: lesson
+        file: lessons/stage1/verify_output.html
+
+      - id: safety
+        title: "Safety and good habits"
+        type: lesson
+        file: lessons/stage1/safety.html

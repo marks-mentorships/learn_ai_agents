@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="utf-8">
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; max-width: 860px; margin: 48px auto; padding: 0 24px; color: #1a1a1a; line-height: 1.6; }
+    h1, h2, h3 { margin-top: 2em; }
+    code { background: #f0f0f0; padding: 2px 6px; border-radius: 4px; font-size: 0.9em; }
+    pre { background: #f0f0f0; padding: 16px; border-radius: 6px; overflow-x: auto; }
+    pre code { background: none; padding: 0; }
+    blockquote { border-left: 4px solid #ccc; margin: 0; padding: 4px 16px; color: #555; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { border: 1px solid #ddd; padding: 8px 12px; text-align: left; }
+    th { background: #f0f0f0; }
+  </style>
+</head>
+
+<body>
+<h1>Context, prompts and rules</h1>
+<p>An agent is only as good as what it knows about your project. Give it context three ways.</p>
+<h2>1. A clear prompt</h2>
+<blockquote>Bad: "fix the model"<br>Good: "<code>fct_orders</code> double counts refunds. Add a test that fails, then fix the join in <code>int_payments</code>. Do not change other models."</blockquote>
+<h2>2. A rules file</h2>
+<p>Put project conventions in <code>AGENTS.md</code> (or <code>.cursor/rules/</code>, <code>CLAUDE.md</code>). The agent reads it every time.</p>
+<pre><code># AGENTS.md
+- Staging models: stg_&lt;source&gt;__&lt;table&gt;.sql, views only.
+- Every model needs unique + not_null tests on its primary key.
+- Run `dbt build --select &lt;model&gt;+` before saying you are done.
+- Never run against the prod target.</code></pre>
+<h2>3. Point at files</h2>
+<p>Mention the exact files and models. The agent wastes less time searching and guesses less.</p>
+<link rel="stylesheet" href="../../../assets/ask.css">
+<script src="../../../assets/ask.js"></script>
+</body>
+
+</html>
