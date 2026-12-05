@@ -12,3 +12,5 @@ Agents sound confident even when they are wrong. Trust the checks, not the messa
 -- quick fan-out check
 select count(*), count(distinct order_id) from {{ ref('fct_orders') }};
 ```
+
+![The agent says it is done, but the fan-out check returns 1,204 rows for 1,180 distinct orders, so a bad join added 24 rows.](../../images/stage0/verify_output/check_before_trust.png)

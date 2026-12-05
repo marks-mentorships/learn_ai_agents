@@ -6,6 +6,8 @@ A chat model answers a message. An **agent** is a model in a loop. It reads your
 goal -> think -> call a tool -> read the result -> think -> ... -> answer
 ```
 
+![An agent takes a goal, then thinks, calls a tool and reads the result in a loop until it can give the answer.](../../images/stage0/what_is_agent/agent_loop.png)
+
 ## Examples you can use today
 
 - **IDE agents:** Cursor, Claude Code, Codex. They edit your repo and run your commands.

@@ -34,13 +34,15 @@ reply = client.messages.create(
 print(reply.content[0].text)
 ```
 
+![The request sends model claude-haiku-5-5, max_tokens 512 and a list of messages, and the reply holds a content list of blocks, a stop_reason and usage.](../../images/stage1/messages_api/request_response.png)
+
 Three arguments are required:
 
 - `model` is the model to use. The course reads it from `AGENT_MODEL` so you can change it in one place. The default is `claude-haiku-5-5`, which is fast and cheap.
 - `max_tokens` is the most tokens Claude may write in the reply. It is a cap, not a target. If the reply hits the cap it is cut off.
 - `messages` is the conversation so far. Each message has a `role` (`user` or `assistant`) and `content`.
 
-Read the model name when the call runs, not once at the top of the file. Then a change to `AGENT_MODEL` takes effect without a restart.
+Read the model name when the call runs, not once at the top of the file. The checker sets `AGENT_MODEL` just before it calls your function, from your `.env` or the course default. A value read when the file is imported can miss it.
 
 ## What comes back
 

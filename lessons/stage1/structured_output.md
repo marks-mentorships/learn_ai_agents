@@ -58,6 +58,8 @@ block.input
 # {"metric": "count of orders", "table": "RAW_ORDERS", "filters": ["status = 'completed'"]}
 ```
 
+![With tool_choice forcing record_question, the reply is a tool_use block whose input holds metric, table RAW_ORDERS and filters.](../../images/stage1/forced_tool/forced_tool_output.png)
+
 Find the block by its type instead of assuming it is first. That keeps working if the reply ever holds a text block too.
 
 ## Common pitfalls

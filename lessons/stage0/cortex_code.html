@@ -14,6 +14,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 <h1>Cortex Code in Snowflake</h1>
 <p>Cortex Code is Snowflake&rsquo;s own coding agent. Snowflake&rsquo;s docs now call it <strong>CoCo</strong>. It works inside your Snowflake account and knows about roles, privileges, schemas and SQL.</p>
 <p>It follows the same loop as every agent in this stage. It reads your request, makes a plan, runs the steps and keeps the context of the session.</p>
+<p><img alt="CoCo runs in your Snowflake account as your active role from four places: the Snowsight side panel, CoCo mode, CoCo Desktop and the cortex CLI, which uses the learn connection." src="../../images/stage0/cortex_code/cortex_code.png" /></p>
 <h2>Where you use it</h2>
 <table>
 <thead>
@@ -60,6 +61,7 @@ cortex
 <h2>Access and cost</h2>
 <ul>
 <li>A role needs the <code>SNOWFLAKE.CORTEX_USER</code> or <code>SNOWFLAKE.CORTEX_AGENT_USER</code> database role. <code>CORTEX_USER</code> is granted to <code>PUBLIC</code> by default.</li>
+<li>Until a pending Snowflake change reaches your account, CoCo in Snowsight also needs <code>SNOWFLAKE.COPILOT_USER</code>. It is granted to <code>PUBLIC</code> by default too.</li>
 <li>On a trial account, AI features stay off until you add a credit card. Adding a card does not end the trial.</li>
 <li>The CLI does not work on a standard trial account. It needs a paid account or the separate CoCo trial.</li>
 <li>CoCo is billed by tokens. Queries it runs on a warehouse are billed as normal compute.</li>

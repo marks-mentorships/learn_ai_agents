@@ -1,6 +1,126 @@
-# Working with AI Agents (demo)
+# Learn AI Agents
 
-Use AI coding agents for data work: give them context and tools, then check what they produce.
+An interactive, rustlings-style CLI for working with AI agents on data. You read how coding agents work, then build a small agent yourself with the Anthropic Python SDK, and a checker confirms each exercise.
 
-This is a short demo course: reading lessons only, no exercises or checker yet.
-Open the lessons from the course list on the site, or open the HTML files in `lessons/` directly.
+## Before you start
+
+Take the Snowflake course first. Stage 0 of that course sets up a Snowflake trial account and a connection named `learn`. This course reuses both later on, and the Cortex Code lesson uses the same connection.
+
+You should already be comfortable with:
+
+- **Python.** Functions, dicts and lists. The course teaches the Anthropic SDK, not Python basics.
+- **SQL.** `SELECT`, `WHERE` and `GROUP BY`. The agent you build writes Snowflake SQL.
+- **A terminal.** You run one command to start the course.
+
+You also need an Anthropic API key from the [Claude Console](https://platform.claude.com/). The live checks make real calls with it. See [Cost](#cost).
+
+## Prerequisites
+
+- [uv](https://docs.astral.sh/uv/getting-started/installation/)
+- Python 3.11 or later
+- An Anthropic API key
+- The Snowflake course's trial account and `learn` connection
+- [VSCode](https://code.visualstudio.com/) (recommended editor)
+
+## Setup
+
+**1. Clone the repo and open the course folder:**
+
+```bash
+git clone https://github.com/marks-mentorships/learn-data.git
+cd learn-data/ai-agents
+code .
+```
+
+**2. Install the course:**
+
+```bash
+uv sync
+```
+
+This installs the Anthropic SDK and the `ai-agents-learn` command.
+
+**3. Add your API key.**
+
+```bash
+cp .env.example .env
+```
+
+Open `.env` and fill in your key:
+
+```
+ANTHROPIC_API_KEY=sk-ant-...
+AGENT_MODEL=claude-haiku-5-5
+```
+
+`.env` is in `.gitignore`. Never commit it, and never paste the key into an exercise file or a chat.
+
+`AGENT_MODEL` picks the model for the live checks. The default is `claude-haiku-5-5`, which is fast and cheap. Leave it as it is unless you want to try another model.
+
+## Running
+
+```bash
+uv run ai-agents-learn
+```
+
+The checker reads `.env` from the course folder. Progress is saved to `progress.txt` in the course folder.
+
+## Interactive session
+
+Inside the session, you use single-key commands.
+
+**Lessons:**
+
+| Key | Action |
+| --- | --- |
+| `l` | Open the lesson in your browser |
+| `n` | Go to the next item |
+| `p` | Go back to the previous item |
+| `c` | Open the full curriculum in your browser |
+| `r` | Reset progress only (start again from item 1) |
+| `q` | Quit |
+
+**Exercises:**
+
+| Key | Action |
+| --- | --- |
+| `l` | Open the lesson for this exercise |
+| `h` | Show hints |
+| `v` | Verify your solution |
+| `n` | Go to the next item (the exercise must pass first) |
+| `p` | Go back to the previous item |
+| `c` | Open the full curriculum in your browser |
+| `x` | Restore the exercise file to its starting scaffold |
+| `r` | Reset progress only (start again from item 1) |
+| `q` | Quit |
+
+## CLI commands
+
+```bash
+uv run ai-agents-learn                 # start the interactive session
+uv run ai-agents-learn --go 5          # jump to an item by position or id, then start
+uv run ai-agents-learn list            # list every item and its status
+uv run ai-agents-learn curriculum      # open the full curriculum in your browser
+uv run ai-agents-learn quiz            # run the quiz for every stage
+uv run ai-agents-learn reset-progress  # reset progress only
+uv run ai-agents-learn reset           # reset progress and restore every exercise file
+```
+
+## How exercises work
+
+Each item is a lesson or an exercise. Stage 0 is lessons only. For a lesson, press `l` to read it, then `n` to move on.
+
+From Stage 1 on, each exercise is a Python file, such as `exercises/stage1/first_call.py`. Read the lesson, write the function the file asks for, and press `v`. The check runs in two parts:
+
+1. **A fixed check.** A pytest file runs your function with a fake client. It checks how you call the API: the model, `max_tokens`, the messages and how you read the reply. It never sees your key and costs nothing.
+2. **One live call.** Only if every fixed test passes, the checker builds a real client from your `.env` key and calls your function once. It checks the shape of Claude's real reply, such as a non-empty answer or SQL that starts with `SELECT`.
+
+If the fixed check fails, no API call is made. Fix the failure and press `v` again. Press `n` once every check passes.
+
+## Cost
+
+The live checks are the only part of the course that costs money, and they are paid from your Anthropic account. Each `v` that gets past the fixed check makes one call to `claude-haiku-5-5`.
+
+Claude Haiku 5.5 costs $0.10 per million input tokens and $0.50 per million output tokens for prompts up to 100,000 tokens ([Anthropic pricing](https://platform.claude.com/docs/en/about-claude/pricing)). One check sends a few hundred tokens and gets a few hundred back. At 500 tokens each way, that is $0.00005 for input plus $0.00025 for output: about $0.0003 per check. That is well under a cent, or roughly 3,000 checks for one dollar.
+
+A failing fixed check costs nothing, because no call is made. If you change `AGENT_MODEL` to a larger model, each check costs more.

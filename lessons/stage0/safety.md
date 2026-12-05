@@ -2,6 +2,8 @@
 
 An agent can run any command you can. Set limits before you hand it the keys.
 
+![The agent works inside a small blast radius of a dev target, an XSMALL warehouse, a limit and a read-only role, and it has no write grant on prod.](../../images/stage0/safety/blast_radius.png)
+
 - **No prod writes.** Give it a dev target and a role that cannot write to production.
 - **No secrets in chat.** Keep keys in env vars or a secrets manager, never in prompts or committed files.
 - **Review before commit.** Read the diff. Run the tests yourself.

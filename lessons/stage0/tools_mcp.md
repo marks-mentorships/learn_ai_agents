@@ -2,6 +2,8 @@
 
 Agents act through **tools**. The **Model Context Protocol (MCP)** is a standard way to plug tools into any agent.
 
+![The agent asks the dbt MCP server for a tool call, the server runs it against the dbt project, and the result comes back into the agent's context.](../../images/stage0/tools_mcp/tool_round_trip.png)
+
 ## Useful MCP servers for data work
 
 | Server | Lets the agent |

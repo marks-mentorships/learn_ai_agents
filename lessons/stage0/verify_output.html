@@ -23,6 +23,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 <pre><code class="language-sql">-- quick fan-out check
 select count(*), count(distinct order_id) from {{ ref('fct_orders') }};
 </code></pre>
+<p><img alt="The agent says it is done, but the fan-out check returns 1,204 rows for 1,180 distinct orders, so a bad join added 24 rows." src="../../images/stage0/verify_output/check_before_trust.png" /></p>
 <link rel="stylesheet" href="../../../assets/ask.css">
 <script src="../../../assets/ask.js"></script>
 </body>

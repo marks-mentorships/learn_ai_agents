@@ -2,6 +2,8 @@
 
 An agent is only as good as what it knows about your project. Give it context in three ways.
 
+![The context window holds your prompt, the AGENTS.md rules file and the files you name, and the agent has to guess anything outside it.](../../images/stage0/context_rules/context_window.png)
+
 ## 1. A clear prompt
 
 > Bad: "fix the model"

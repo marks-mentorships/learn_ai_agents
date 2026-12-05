@@ -53,6 +53,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 block.input
 # {&quot;metric&quot;: &quot;count of orders&quot;, &quot;table&quot;: &quot;RAW_ORDERS&quot;, &quot;filters&quot;: [&quot;status = 'completed'&quot;]}
 </code></pre>
+<p><img alt="With tool_choice forcing record_question, the reply is a tool_use block whose input holds metric, table RAW_ORDERS and filters." src="../../images/stage1/forced_tool/forced_tool_output.png" /></p>
 <p>Find the block by its type instead of assuming it is first. That keeps working if the reply ever holds a text block too.</p>
 <h2>Common pitfalls</h2>
 <ul>

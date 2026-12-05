@@ -13,6 +13,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 <body>
 <h1>Safety and good habits</h1>
 <p>An agent can run any command you can. Set limits before you hand it the keys.</p>
+<p><img alt="The agent works inside a small blast radius of a dev target, an XSMALL warehouse, a limit and a read-only role, and it has no write grant on prod." src="../../images/stage0/safety/blast_radius.png" /></p>
 <ul>
 <li><strong>No prod writes.</strong> Give it a dev target and a role that cannot write to production.</li>
 <li><strong>No secrets in chat.</strong> Keep keys in env vars or a secrets manager, never in prompts or committed files.</li>

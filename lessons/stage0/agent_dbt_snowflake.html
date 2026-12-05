@@ -19,6 +19,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 <li><strong>Build.</strong> &ldquo;Write the model and its YAML with tests. Run <code>dbt build --select fct_daily_revenue</code> on dev.&rdquo;</li>
 <li><strong>Check.</strong> &ldquo;Query the result in Snowflake and compare the total for last month with <code>stg_stripe__charges</code>.&rdquo;</li>
 </ol>
+<p><img alt="The agent builds fct_daily_revenue on a Snowflake dev target in four steps, explore, plan, build and check, and a wrong step is fixed on its own." src="../../images/stage0/agent_dbt_snowflake/four_steps.png" /></p>
 <p>Each step is small and has an output you can read. If a step goes wrong, you fix one step, not the whole thing.</p>
 <link rel="stylesheet" href="../../../assets/ask.css">
 <script src="../../../assets/ask.js"></script>

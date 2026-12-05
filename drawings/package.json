@@ -1,0 +1,13 @@
+{
+  "name": "learn-ai-agents-drawings",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "render": "node render.mjs"
+  },
+  "dependencies": {
+    "@fontsource/architects-daughter": "^5.0.13",
+    "playwright": "^1.61.1",
+    "roughjs": "^4.6.6"
+  }
+}
