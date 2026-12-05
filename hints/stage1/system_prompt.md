@@ -21,7 +21,7 @@ Claude sometimes wraps SQL in ```` ```sql ```` fences anyway. Pass the reply tex
 
 ## Hint 3
 
-The full file below the docstring:
+Replace `SYSTEM` and `ask_analyst` with:
 
 ```python
 SYSTEM = (

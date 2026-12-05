@@ -5,7 +5,7 @@ SYSTEM, TOOLS, run_sql and describe_table are ready-made below. You write answer
 TASK: write answer(client, conn, question).
 1. First call to client.messages.create(...):
    - model: os.environ.get("AGENT_MODEL", "claude-haiku-5-5"), read inside the function
-   - max_tokens: 512
+   - max_tokens: 1024
    - system: SYSTEM
    - tools: TOOLS (no tool_choice: Claude decides, which is the default "auto")
    - messages: [{"role": "user", "content": question}]

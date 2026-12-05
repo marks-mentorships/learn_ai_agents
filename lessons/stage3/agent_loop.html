@@ -69,7 +69,7 @@ return {&quot;answer&quot;: ..., &quot;turns&quot;: max_turns, &quot;stop&quot;:
 <h2>Thinking blocks go back too</h2>
 <p><code>claude-haiku-5-5</code> thinks by default, so <code>reply.content</code> can start with a <code>thinking</code> block before the text and <code>tool_use</code> blocks. When you return tool results, Claude carries on the same answer it started, and it needs its earlier reasoning to do that. The docs are firm: pass every <code>thinking</code> block back &ldquo;complete and unmodified, alongside the <code>tool_use</code> block it accompanied&rdquo; (<a href="https://platform.claude.com/docs/en/build-with-claude/thinking#preserving-thinking-blocks">preserving thinking blocks</a>, and the worked example in <a href="https://platform.claude.com/docs/en/build-with-claude/thinking-tool-workflows">thinking in tool workflows</a>).</p>
 <p>Appending <code>reply.content</code> as it is does this for free. The mistake is to rebuild the assistant message from only the <code>tool_use</code> blocks. That drops the thinking, and the next call can fail.</p>
-<p>Thinking tokens also count toward <code>max_tokens</code>, which is why this stage uses 1024 instead of Stage 2&rsquo;s 512.</p>
+<p>Thinking tokens also count toward <code>max_tokens</code>, which is why this stage uses 1024, as the Stage 2 round trip did.</p>
 <h2>Why it stopped</h2>
 <p><code>stop_reason</code> tells you why each reply ended (<a href="https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons">stop reasons</a>). The loop reads it after every call:</p>
 <table>

@@ -21,9 +21,14 @@ block = next(b for b in reply.content if b.type == "tool_use")
 
 ## Hint 3
 
-The schema properties and the function:
+The full file below `import os`:
 
 ```python
+RECORD_QUESTION = {
+    "name": "record_question",
+    "description": "Record the parts of a data question about a Snowflake table.",
+    "input_schema": {
+        "type": "object",
         "properties": {
             "metric": {"type": "string", "description": "What to measure, such as count of orders."},
             "table": {"type": "string", "description": "The Snowflake table name in upper case, such as RAW_ORDERS."},
@@ -34,9 +39,10 @@ The schema properties and the function:
             },
         },
         "required": ["metric", "table", "filters"],
-```
+    },
+}
 
-```python
+
 def parse_question(client, question: str) -> dict:
     reply = client.messages.create(
         model=os.environ.get("AGENT_MODEL", "claude-haiku-5-5"),

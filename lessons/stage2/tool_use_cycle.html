@@ -35,10 +35,10 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 
 model = os.environ.get(&quot;AGENT_MODEL&quot;, &quot;claude-haiku-5-5&quot;)
 messages = [{&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: &quot;How many rows are in LEARN_SNOWFLAKE.RAW.RAW_ORDERS?&quot;}]
-reply = client.messages.create(model=model, max_tokens=512, system=SYSTEM, tools=TOOLS, messages=messages)
+reply = client.messages.create(model=model, max_tokens=1024, system=SYSTEM, tools=TOOLS, messages=messages)
 </code></pre>
 <p>The system prompt does two jobs. It repeats the rule about fully qualified names, so the SQL runs on a connection with no current schema. And it tells Claude to query straight away when it can, because this exercise allows one round trip only.</p>
-<p><code>claude-haiku-5-5</code> thinks by default, and thinking tokens count toward <code>max_tokens</code> together with the reply. With <code>tool_choice</code> left at <code>auto</code> it may think before it answers, so if a reply comes back with <code>stop_reason</code> set to <code>max_tokens</code>, raise <code>max_tokens</code>.</p>
+<p><code>claude-haiku-5-5</code> thinks by default, and thinking tokens count toward <code>max_tokens</code> together with the reply. With <code>tool_choice</code> left at <code>auto</code> it may think before it answers, which is why these calls use <code>max_tokens=1024</code> instead of the 512 from the last lesson. If a reply still comes back with <code>stop_reason</code> set to <code>max_tokens</code>, raise <code>max_tokens</code> further.</p>
 <h2>Steps 2 and 3: run the tools</h2>
 <pre><code class="language-python">if reply.stop_reason != &quot;tool_use&quot;:
     return &quot;&quot;.join(b.text for b in reply.content if b.type == &quot;text&quot;).strip()
@@ -64,7 +64,7 @@ for block in reply.content:
     {&quot;role&quot;: &quot;assistant&quot;, &quot;content&quot;: reply.content},
     {&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: results},
 ]
-final = client.messages.create(model=model, max_tokens=512, system=SYSTEM, tools=TOOLS, messages=messages)
+final = client.messages.create(model=model, max_tokens=1024, system=SYSTEM, tools=TOOLS, messages=messages)
 return &quot;&quot;.join(b.text for b in final.content if b.type == &quot;text&quot;).strip()
 # &quot;There are 99 rows in LEARN_SNOWFLAKE.RAW.RAW_ORDERS.&quot;
 </code></pre>

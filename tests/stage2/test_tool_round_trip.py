@@ -147,7 +147,10 @@ def test_answer_sends_the_same_tools_and_system_both_times(fake_client, fake_con
         assert call.get("model") == "model-from-env", (
             f'Call {n}: pass model=os.environ.get("AGENT_MODEL", "claude-haiku-5-5"), read inside answer().'
         )
-        assert call.get("max_tokens") == 512, f"Call {n}: pass max_tokens=512."
+        max_tokens = call.get("max_tokens")
+        assert isinstance(max_tokens, int) and max_tokens >= 512, (
+            f"Call {n}: pass max_tokens=1024. Claude thinks first, and thinking counts toward max_tokens."
+        )
     assert (client.calls[0].get("messages") or [None])[0] == {"role": "user", "content": QUESTION}, (
         'The first call starts with {"role": "user", "content": question}.'
     )

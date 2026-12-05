@@ -24,7 +24,15 @@ name_at, type_at = names.index("name"), names.index("type")
 
 ## Hint 3
 
+The full file below the docstring:
+
 ```python
+def _json_value(value):
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    return str(value)
+
+
 def run_sql(conn, sql: str, limit: int = 50) -> dict:
     cur = conn.cursor()
     try:
@@ -48,4 +56,4 @@ def describe_table(conn, table: str) -> dict:
     return {"columns": columns}
 ```
 
-If the live check cannot connect, run `uv run snowflake-learn catch-up 3` from the `snowflake` folder, then check the `[learn]` connection in `~/.snowflake/connections.toml`.
+If the live check says a table "does not exist", run `uv run snowflake-learn catch-up 3` from the `snowflake` folder. If it cannot connect at all, check the `[learn]` connection in `~/.snowflake/connections.toml`.

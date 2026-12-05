@@ -87,7 +87,7 @@ def answer(client, conn, question: str) -> str:
     model = os.environ.get("AGENT_MODEL", "claude-haiku-5-5")
     question_message = {"role": "user", "content": question}
     reply = client.messages.create(
-        model=model, max_tokens=512, system=SYSTEM, tools=TOOLS, messages=[question_message]
+        model=model, max_tokens=1024, system=SYSTEM, tools=TOOLS, messages=[question_message]
     )
     if reply.stop_reason != "tool_use":
         return _text(reply)
@@ -98,7 +98,7 @@ def answer(client, conn, question: str) -> str:
     ]
     final = client.messages.create(
         model=model,
-        max_tokens=512,
+        max_tokens=1024,
         system=SYSTEM,
         tools=TOOLS,
         messages=[

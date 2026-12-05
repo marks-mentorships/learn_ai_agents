@@ -43,7 +43,7 @@ These come from Stage 2 and still hold on every turn ([handling tool calls](http
 
 Appending `reply.content` as it is does this for free. The mistake is to rebuild the assistant message from only the `tool_use` blocks. That drops the thinking, and the next call can fail.
 
-Thinking tokens also count toward `max_tokens`, which is why this stage uses 1024 instead of Stage 2's 512.
+Thinking tokens also count toward `max_tokens`, which is why this stage uses 1024, as the Stage 2 round trip did.
 
 ## Why it stopped
 

@@ -40,7 +40,7 @@ The second call's `messages`:
 def answer(client, conn, question: str) -> str:
     model = os.environ.get("AGENT_MODEL", "claude-haiku-5-5")
     messages = [{"role": "user", "content": question}]
-    reply = client.messages.create(model=model, max_tokens=512, system=SYSTEM, tools=TOOLS, messages=messages)
+    reply = client.messages.create(model=model, max_tokens=1024, system=SYSTEM, tools=TOOLS, messages=messages)
     if reply.stop_reason != "tool_use":
         return "".join(b.text for b in reply.content if b.type == "text").strip()
     results = []
@@ -56,7 +56,7 @@ def answer(client, conn, question: str) -> str:
         {"role": "assistant", "content": reply.content},
         {"role": "user", "content": results},
     ]
-    final = client.messages.create(model=model, max_tokens=512, system=SYSTEM, tools=TOOLS, messages=messages)
+    final = client.messages.create(model=model, max_tokens=1024, system=SYSTEM, tools=TOOLS, messages=messages)
     return "".join(b.text for b in final.content if b.type == "text").strip()
 ```
 

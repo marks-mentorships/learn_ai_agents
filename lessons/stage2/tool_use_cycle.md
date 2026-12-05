@@ -26,12 +26,12 @@ SYSTEM = (
 
 model = os.environ.get("AGENT_MODEL", "claude-haiku-5-5")
 messages = [{"role": "user", "content": "How many rows are in LEARN_SNOWFLAKE.RAW.RAW_ORDERS?"}]
-reply = client.messages.create(model=model, max_tokens=512, system=SYSTEM, tools=TOOLS, messages=messages)
+reply = client.messages.create(model=model, max_tokens=1024, system=SYSTEM, tools=TOOLS, messages=messages)
 ```
 
 The system prompt does two jobs. It repeats the rule about fully qualified names, so the SQL runs on a connection with no current schema. And it tells Claude to query straight away when it can, because this exercise allows one round trip only.
 
-`claude-haiku-5-5` thinks by default, and thinking tokens count toward `max_tokens` together with the reply. With `tool_choice` left at `auto` it may think before it answers, so if a reply comes back with `stop_reason` set to `max_tokens`, raise `max_tokens`.
+`claude-haiku-5-5` thinks by default, and thinking tokens count toward `max_tokens` together with the reply. With `tool_choice` left at `auto` it may think before it answers, which is why these calls use `max_tokens=1024` instead of the 512 from the last lesson. If a reply still comes back with `stop_reason` set to `max_tokens`, raise `max_tokens` further.
 
 ## Steps 2 and 3: run the tools
 
@@ -64,7 +64,7 @@ messages = messages + [
     {"role": "assistant", "content": reply.content},
     {"role": "user", "content": results},
 ]
-final = client.messages.create(model=model, max_tokens=512, system=SYSTEM, tools=TOOLS, messages=messages)
+final = client.messages.create(model=model, max_tokens=1024, system=SYSTEM, tools=TOOLS, messages=messages)
 return "".join(b.text for b in final.content if b.type == "text").strip()
 # "There are 99 rows in LEARN_SNOWFLAKE.RAW.RAW_ORDERS."
 ```
