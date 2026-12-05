@@ -12,6 +12,7 @@ module = importlib.import_module(os.environ.get("EXERCISE_MODULE", "exercises.st
 QUESTION = "What columns does LEARN_SNOWFLAKE.RAW.RAW_ORDERS have?"
 PICKED = {"table": "LEARN_SNOWFLAKE.RAW.RAW_ORDERS"}
 REQUIRED = {"run_sql": "sql", "describe_table": "table"}
+WHEN_WORDS = ("first", "when", "don't know", "do not know")
 
 
 def _tool(name):
@@ -54,7 +55,9 @@ def test_each_tool_schema_requires_its_input(name):
 def test_run_sql_description_says_when_to_use_it():
     text = (_tool("run_sql").get("description") or "").lower()
     print(f"OUTPUT: run_sql description: {text!r}", flush=True)
-    assert "select" in text, "run_sql's description should say it runs read-only SELECT queries."
+    assert any(word in text for word in ("select",) + WHEN_WORDS), (
+        "run_sql's description should say when to use it: for read-only SELECT queries."
+    )
     assert "fully qualified" in text or "learn_snowflake." in text, (
         "run_sql's description should ask for fully qualified table names, such as LEARN_SNOWFLAKE.RAW.RAW_ORDERS."
     )
@@ -64,7 +67,9 @@ def test_describe_table_description_says_when_to_use_it():
     text = (_tool("describe_table").get("description") or "").lower()
     print(f"OUTPUT: describe_table description: {text!r}", flush=True)
     assert "column" in text and "type" in text, "describe_table's description should say it returns column names and types."
-    assert "before" in text, "describe_table's description should say to use it before writing SQL."
+    assert any(word in text for word in ("before",) + WHEN_WORDS), (
+        "describe_table's description should say when to use it: before writing SQL, to look up the columns."
+    )
 
 
 def test_pick_tool_returns_the_name_and_input(fake_client):

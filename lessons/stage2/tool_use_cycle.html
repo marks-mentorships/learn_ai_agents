@@ -29,6 +29,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
     &quot;You are a Snowflake analyst. Answer questions about data in Snowflake by calling the tools. &quot;
     &quot;Always use fully qualified table names: LEARN_SNOWFLAKE.RAW.&lt;TABLE&gt;, such as LEARN_SNOWFLAKE.RAW.RAW_ORDERS. &quot;
     &quot;If the question names a table and needs no column names, query it with run_sql straight away. &quot;
+    &quot;Do not call describe_table just to count rows. &quot;
     &quot;Answer in one short sentence that includes the numbers you found.&quot;
 )
 
@@ -37,6 +38,7 @@ messages = [{&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: &quot;How 
 reply = client.messages.create(model=model, max_tokens=512, system=SYSTEM, tools=TOOLS, messages=messages)
 </code></pre>
 <p>The system prompt does two jobs. It repeats the rule about fully qualified names, so the SQL runs on a connection with no current schema. And it tells Claude to query straight away when it can, because this exercise allows one round trip only.</p>
+<p><code>claude-haiku-5-5</code> thinks by default, and thinking tokens count toward <code>max_tokens</code> together with the reply. With <code>tool_choice</code> left at <code>auto</code> it may think before it answers, so if a reply comes back with <code>stop_reason</code> set to <code>max_tokens</code>, raise <code>max_tokens</code>.</p>
 <h2>Steps 2 and 3: run the tools</h2>
 <pre><code class="language-python">if reply.stop_reason != &quot;tool_use&quot;:
     return &quot;&quot;.join(b.text for b in reply.content if b.type == &quot;text&quot;).strip()
@@ -107,6 +109,7 @@ return &quot;&quot;.join(b.text for b in final.content if b.type == &quot;text&q
 <li>Write <code>answer</code>: the first call, run the tools, the second call, return the text. Press <code>v</code>.</li>
 <li>The live check asks how many rows <code>RAW_ORDERS</code> has and expects <code>99</code> in the answer.</li>
 </ol>
+<p>If the fixed tests pass but the live answer has no 99, Claude probably spent its one round trip on <code>describe_table</code> and answered without counting. Press <code>v</code> again. Stage 3 removes the one-round-trip limit.</p>
 <link rel="stylesheet" href="../../../assets/ask.css">
 <script src="../../../assets/ask.js"></script>
 </body>

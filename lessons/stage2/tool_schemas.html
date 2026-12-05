@@ -36,7 +36,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 <p>Three choices matter here:</p>
 <ul>
 <li><strong><code>fetchmany(limit)</code>, not <code>fetchall()</code>.</strong> Claude writes the SQL, and it may forget a <code>LIMIT</code>. Fifty rows is plenty to answer a question and keeps the reply small. Every row you send back is input tokens you pay for.</li>
-<li><strong>JSON-friendly values.</strong> The result goes back to Claude as JSON text. Snowflake hands back <code>Decimal</code> for <code>NUMBER</code> columns and <code>date</code> for <code>DATE</code> columns, and <code>json.dumps</code> rejects both. <code>_json_value</code> keeps <code>None</code>, strings, numbers and booleans, and turns anything else into <code>str(value)</code>.</li>
+<li><strong>JSON-friendly values.</strong> The result goes back to Claude as JSON text. The Snowflake connector hands back an <code>int</code> for a <code>NUMBER</code> with no decimals, such as <code>COUNT(*)</code>, but a <code>Decimal</code> for a <code>NUMBER</code> with decimals, such as <code>NUMBER(10,2)</code>, and a <code>date</code> for a <code>DATE</code> column. <code>json.dumps</code> accepts the <code>int</code> and rejects the other two. <code>_json_value</code> keeps <code>None</code>, strings, numbers and booleans, and turns anything else into <code>str(value)</code>.</li>
 <li><strong>Close the cursor in <code>finally</code>.</strong> A bad query raises, and the cursor still gets closed.</li>
 </ul>
 <p><code>describe_table</code> runs <code>DESCRIBE TABLE</code>. Snowflake returns one row per column, and the output columns are <code>name</code>, <code>type</code>, <code>kind</code>, <code>null?</code>, <code>default</code> and several more (<a href="https://docs.snowflake.com/en/sql-reference/sql/desc-table">DESCRIBE TABLE</a>). You only need <code>name</code> and <code>type</code>. Find them by name in <code>cur.description</code>, not by position, so a new output column cannot break the tool:</p>
@@ -76,7 +76,7 @@ columns = [{&quot;name&quot;: row[name_at], &quot;type&quot;: row[type_at]} for 
 </code></pre>
 <p>The description is the most important line. Claude reads it to choose between tools, so write it as advice about <em>when</em> to use the tool, not only what it does. &ldquo;Use it before writing SQL when you do not know the columns&rdquo; steers a question about columns to <code>describe_table</code>. &ldquo;Always use fully qualified table names&rdquo; gets you <code>LEARN_SNOWFLAKE.RAW.RAW_ORDERS</code> instead of a bare <code>RAW_ORDERS</code>, which fails because the <code>[learn]</code> connection sets no current database or schema.</p>
 <h2>Let Claude pick</h2>
-<p><code>tool_choice</code> decides how free Claude is (<a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/implement-tool-use#forcing-tool-use">tool_choice options</a>):</p>
+<p><code>tool_choice</code> decides how free Claude is (<a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/implement-tool-use#forcing-tool-use">forcing tool use</a>):</p>
 <table>
 <thead>
 <tr>
@@ -116,6 +116,7 @@ block.name   # &quot;describe_table&quot;
 block.input  # {&quot;table&quot;: &quot;LEARN_SNOWFLAKE.RAW.RAW_ORDERS&quot;}
 </code></pre>
 <p>With <code>any</code> or a named tool, the reply starts straight with the <code>tool_use</code> block, with no text before it.</p>
+<p>Not every model accepts a forced tool. <code>claude-haiku-5-5</code>, the course default, does, and a forced call skips its thinking. Claude Opus 5.5, Claude Sonnet 5.5 and the Claude Fable and Claude Mythos 5.1 and 5.2 models reject <code>any</code> and a named tool with a 400 error, and so does any model with manual extended thinking (<code>thinking: {type: "enabled"}</code>). If you change <code>AGENT_MODEL</code>, check the model before you rely on <code>any</code>.</p>
 <h2>What the checks cost</h2>
 <p>The <code>sql_tools</code> live check calls Snowflake only, so it needs no API key and costs no Anthropic credit. It runs one <code>COUNT(*)</code> on the warehouse named in your <code>[learn]</code> connection, paid from your trial credits as in the Snowflake course. The <code>tool_specs</code> live check makes one call, the same price as a Stage 1 check: well under a cent.</p>
 <h2>Common pitfalls</h2>

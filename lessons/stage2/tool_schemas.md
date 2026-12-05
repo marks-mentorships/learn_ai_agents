@@ -28,7 +28,7 @@ def run_sql(conn, sql: str, limit: int = 50) -> dict:
 Three choices matter here:
 
 - **`fetchmany(limit)`, not `fetchall()`.** Claude writes the SQL, and it may forget a `LIMIT`. Fifty rows is plenty to answer a question and keeps the reply small. Every row you send back is input tokens you pay for.
-- **JSON-friendly values.** The result goes back to Claude as JSON text. Snowflake hands back `Decimal` for `NUMBER` columns and `date` for `DATE` columns, and `json.dumps` rejects both. `_json_value` keeps `None`, strings, numbers and booleans, and turns anything else into `str(value)`.
+- **JSON-friendly values.** The result goes back to Claude as JSON text. The Snowflake connector hands back an `int` for a `NUMBER` with no decimals, such as `COUNT(*)`, but a `Decimal` for a `NUMBER` with decimals, such as `NUMBER(10,2)`, and a `date` for a `DATE` column. `json.dumps` accepts the `int` and rejects the other two. `_json_value` keeps `None`, strings, numbers and booleans, and turns anything else into `str(value)`.
 - **Close the cursor in `finally`.** A bad query raises, and the cursor still gets closed.
 
 `describe_table` runs `DESCRIBE TABLE`. Snowflake returns one row per column, and the output columns are `name`, `type`, `kind`, `null?`, `default` and several more ([DESCRIBE TABLE](https://docs.snowflake.com/en/sql-reference/sql/desc-table)). You only need `name` and `type`. Find them by name in `cur.description`, not by position, so a new output column cannot break the tool:
@@ -80,7 +80,7 @@ The description is the most important line. Claude reads it to choose between to
 
 ## Let Claude pick
 
-`tool_choice` decides how free Claude is ([tool_choice options](https://platform.claude.com/docs/en/agents-and-tools/tool-use/implement-tool-use#forcing-tool-use)):
+`tool_choice` decides how free Claude is ([forcing tool use](https://platform.claude.com/docs/en/agents-and-tools/tool-use/implement-tool-use#forcing-tool-use)):
 
 | `tool_choice` | What Claude does |
 |---|---|
@@ -105,6 +105,8 @@ block.input  # {"table": "LEARN_SNOWFLAKE.RAW.RAW_ORDERS"}
 ```
 
 With `any` or a named tool, the reply starts straight with the `tool_use` block, with no text before it.
+
+Not every model accepts a forced tool. `claude-haiku-5-5`, the course default, does, and a forced call skips its thinking. Claude Opus 5.5, Claude Sonnet 5.5 and the Claude Fable and Claude Mythos 5.1 and 5.2 models reject `any` and a named tool with a 400 error, and so does any model with manual extended thinking (`thinking: {type: "enabled"}`). If you change `AGENT_MODEL`, check the model before you rely on `any`.
 
 ## What the checks cost
 

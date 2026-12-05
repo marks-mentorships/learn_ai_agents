@@ -66,3 +66,19 @@ def test_fixed_test_fails_on_the_scaffold(stage, exercise_id):
     output = result.stdout + result.stderr
     assert result.returncode == 1, output
     assert " FAILED" in output, output
+
+
+@pytest.mark.parametrize("description, should_pass", [
+    ("Get the column names and types of one Snowflake table. Use it before writing SQL.", True),
+    ("Call this first to look up columns and types", True),
+    ("Use this when you need the columns and their types.", True),
+    ("Describes a table.", False),
+])
+def test_describe_table_description_accepts_reasonable_wording(tmp_path, description, should_pass):
+    (tmp_path / "learner_tools.py").write_text(
+        "from tests.engine.solutions.stage2.tool_specs import TOOLS, pick_tool\n"
+        f"TOOLS[1] = dict(TOOLS[1], description={description!r})\n"
+    )
+    result = _run_fixed("stage2", "tool_specs", "learner_tools", tmp_path, "describe_table_description")
+    output = result.stdout + result.stderr
+    assert (result.returncode == 0) is should_pass, output

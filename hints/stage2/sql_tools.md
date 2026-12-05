@@ -6,7 +6,7 @@ Both functions follow the same four steps: open a cursor, `execute`, read the re
 
 ## Hint 2
 
-For `run_sql`, the rows come from `cur.fetchmany(limit)`. Each row is a tuple, so turn it into a list. Snowflake gives back `Decimal` for numbers and `date` for dates, and `json.dumps` rejects both, so convert each value:
+For `run_sql`, the rows come from `cur.fetchmany(limit)`. Each row is a tuple, so turn it into a list. Snowflake gives back `Decimal` for numbers with decimals and `date` for dates, and `json.dumps` rejects both, so convert each value:
 
 ```python
 def _json_value(value):

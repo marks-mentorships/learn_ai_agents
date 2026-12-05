@@ -21,7 +21,8 @@ TASK: write answer(client, conn, question).
    - {"role": "user", "content": [all the tool_result blocks]}  (one message)
 5. Return the text of the second reply: join the .text of every text block, then strip().
 
-One round trip only: never make a third call.
+One round trip only: never make a third call. If the live check answer has no 99
+in it, Claude probably spent its one round trip on describe_table. Press v again.
 
 `client` is an anthropic.Anthropic client and `conn` a Snowflake connection. The
 checker passes in fakes first, then real ones. Lesson: lessons/stage2/tool_use_cycle.html
@@ -34,6 +35,7 @@ SYSTEM = (
     "You are a Snowflake analyst. Answer questions about data in Snowflake by calling the tools. "
     "Always use fully qualified table names: LEARN_SNOWFLAKE.RAW.<TABLE>, such as LEARN_SNOWFLAKE.RAW.RAW_ORDERS. "
     "If the question names a table and needs no column names, query it with run_sql straight away. "
+    "Do not call describe_table just to count rows. "
     "Answer in one short sentence that includes the numbers you found."
 )
 

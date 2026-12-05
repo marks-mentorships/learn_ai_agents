@@ -56,8 +56,8 @@ def fake_client():
 
 class FakeCursor:
     """A DB-API cursor over canned results. `execute(sql)` records the SQL on the
-    connection and loads the result for it; `description`, `fetchone`, `fetchmany(n)`
-    and `fetchall` then read from that result."""
+    connection and loads the result for it; `description`, `fetchone`, `fetchmany(n)`,
+    `fetchall` and `for row in cur` then read from that result."""
 
     def __init__(self, conn: "FakeConnection"):
         self._conn = conn
@@ -93,6 +93,10 @@ class FakeCursor:
     def fetchall(self):
         taken, self._rows = self._rows, []
         return taken
+
+    def __iter__(self):
+        while self._rows:
+            yield self._rows.pop(0)
 
     def close(self):
         self.closed = True

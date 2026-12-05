@@ -20,6 +20,7 @@ SYSTEM = (
     "You are a Snowflake analyst. Answer questions about data in Snowflake by calling the tools. "
     "Always use fully qualified table names: LEARN_SNOWFLAKE.RAW.<TABLE>, such as LEARN_SNOWFLAKE.RAW.RAW_ORDERS. "
     "If the question names a table and needs no column names, query it with run_sql straight away. "
+    "Do not call describe_table just to count rows. "
     "Answer in one short sentence that includes the numbers you found."
 )
 
@@ -29,6 +30,8 @@ reply = client.messages.create(model=model, max_tokens=512, system=SYSTEM, tools
 ```
 
 The system prompt does two jobs. It repeats the rule about fully qualified names, so the SQL runs on a connection with no current schema. And it tells Claude to query straight away when it can, because this exercise allows one round trip only.
+
+`claude-haiku-5-5` thinks by default, and thinking tokens count toward `max_tokens` together with the reply. With `tool_choice` left at `auto` it may think before it answers, so if a reply comes back with `stop_reason` set to `max_tokens`, raise `max_tokens`.
 
 ## Steps 2 and 3: run the tools
 
@@ -95,3 +98,5 @@ One round trip is two calls, and both resend the tool definitions. Say each call
 1. Open `exercises/stage2/tool_round_trip.py`. `SYSTEM`, `TOOLS`, `run_sql` and `describe_table` are ready-made.
 2. Write `answer`: the first call, run the tools, the second call, return the text. Press `v`.
 3. The live check asks how many rows `RAW_ORDERS` has and expects `99` in the answer.
+
+If the fixed tests pass but the live answer has no 99, Claude probably spent its one round trip on `describe_table` and answered without counting. Press `v` again. Stage 3 removes the one-round-trip limit.

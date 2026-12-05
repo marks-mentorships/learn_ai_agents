@@ -750,6 +750,16 @@ def test_fake_conn_behaves_like_a_cursor(fake_conn):
     assert conn.closed
 
 
+def test_fake_cursor_iterates_the_remaining_rows(fake_conn):
+    conn = fake_conn({"select a from t": (["A"], [(1,), (2,), (3,)])})
+    cur = conn.cursor()
+    cur.execute("select a from t")
+    assert cur.fetchone() == (1,)
+    assert [row for row in cur] == [(2,), (3,)]
+    assert list(cur) == []
+    assert cur.fetchall() == []
+
+
 def test_fake_conn_accepts_a_callable(fake_conn):
     def respond(sql):
         if "fail" in sql:

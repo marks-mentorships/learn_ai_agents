@@ -4,7 +4,6 @@ connection: no network, no Snowflake, no key."""
 import importlib
 import json
 import os
-from decimal import Decimal
 from types import SimpleNamespace
 
 import pytest
@@ -17,7 +16,7 @@ QUESTION = "How many rows are in LEARN_SNOWFLAKE.RAW.RAW_ORDERS?"
 COUNT_SQL = "SELECT COUNT(*) AS N FROM LEARN_SNOWFLAKE.RAW.RAW_ORDERS"
 DESCRIBE_SQL = "DESCRIBE TABLE LEARN_SNOWFLAKE.RAW.RAW_ORDERS"
 RESULTS = {
-    COUNT_SQL: (["N"], [(Decimal("99"),)]),
+    COUNT_SQL: (["N"], [(99,)]),
     DESCRIBE_SQL: (["name", "type", "kind", "null?"], [("ID", "NUMBER(38,0)", "COLUMN", "Y"), ("STATUS", "VARCHAR(16777216)", "COLUMN", "Y")]),
 }
 
@@ -111,7 +110,7 @@ def test_answer_sends_the_tool_result_as_json(fake_client, fake_conn):
     assert block.get("tool_use_id") == "toolu_count", 'Set "tool_use_id" to the id of the tool_use block it answers.'
     content = block.get("content")
     assert isinstance(content, str), 'Set "content" to json.dumps(result), a string.'
-    assert json.loads(content) == {"columns": ["N"], "rows": [["99"]]}, (
+    assert json.loads(content) == {"columns": ["N"], "rows": [[99]]}, (
         "content should be json.dumps of what run_sql returned."
     )
 
