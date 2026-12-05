@@ -306,3 +306,148 @@ def test_missing_agent_checks_fails_clearly(tmp_path, monkeypatch):
     result = AgentVerifier(client_factory=lambda: FakeClient()).verify(path)
     assert not result.passed
     assert result.tests and "agent_checks" in result.tests[0].message
+
+
+def test_import_error_in_learner_module_shows_the_exception(tmp_path, monkeypatch):
+    exercise = '''
+    raise ImportError("cannot import name 'frobnicate' from 'nowhere'")
+    '''
+    path = make_course(tmp_path, monkeypatch, exercise=exercise,
+                       live=[{"call": "exercises.stage1.demo:say", "expect": {"non_empty": True}}])
+    built = []
+    result = AgentVerifier(client_factory=lambda: built.append(1) or FakeClient()).verify(path)
+    assert not result.passed
+    assert len(result.tests) == 1
+    assert "ImportError" in result.tests[0].message
+    assert "frobnicate" in result.tests[0].message
+    assert built == []
+
+
+def test_name_error_at_top_level_shows_the_exception(tmp_path, monkeypatch):
+    path = make_course(tmp_path, monkeypatch, exercise="value = undefined_thing\n")
+    result = AgentVerifier(client_factory=lambda: FakeClient()).verify(path)
+    assert not result.passed
+    assert "NameError" in result.tests[0].message
+    assert "undefined_thing" in result.tests[0].message
+
+
+def test_agent_model_from_env_file_is_used(tmp_path, monkeypatch):
+    exercise = '''
+    import os
+
+
+    def probe(client):
+        return os.environ["AGENT_MODEL"]
+    '''
+    path = make_course(tmp_path, monkeypatch, exercise=exercise,
+                       live=[{"call": "exercises.stage1.demo:probe", "expect": {"startswith": "model-from-env-file"}}])
+    (tmp_path / "tests" / "stage1" / "test_demo.py").write_text("def test_ok():\n    assert True\n")
+    (tmp_path / ".env").write_text("ANTHROPIC_API_KEY=sk-ant-not-a-real-key\nAGENT_MODEL=model-from-env-file\n")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "placeholder")
+    monkeypatch.delenv("ANTHROPIC_API_KEY")
+    monkeypatch.setenv("AGENT_MODEL", "placeholder")
+    monkeypatch.delenv("AGENT_MODEL")
+    result = AgentVerifier().verify(path)
+    assert result.passed, [(t.name, t.message) for t in result.tests]
+
+
+@pytest.mark.parametrize("expect", [{"equals": "x"}, {"keys": 5}, {"equals": {"a": 1}, "startswith": 3}])
+def test_bad_expectation_value_fails_instead_of_raising(tmp_path, monkeypatch, expect):
+    path = make_course(tmp_path, monkeypatch, live=[{"call": "exercises.stage1.demo:pack", "expect": expect}])
+    client = FakeClient([tool_response("run_sql", {"n": 2})])
+    result = AgentVerifier(client_factory=lambda: client).verify(path)
+    live = live_tests(result)
+    assert len(live) == 1 and not live[0].passed and live[0].message
+
+
+def test_result_with_raising_eq_and_repr_fails_instead_of_raising(tmp_path, monkeypatch):
+    exercise = '''
+    class Nasty:
+        def __eq__(self, other):
+            raise RuntimeError("no comparing")
+
+        def __repr__(self):
+            raise RuntimeError("no repr")
+
+
+    def nasty(client):
+        return {"a": Nasty()}
+    '''
+    path = make_course(tmp_path, monkeypatch, exercise=exercise,
+                       live=[{"call": "exercises.stage1.demo:nasty", "expect": {"equals": {"a": 1}}}])
+    (tmp_path / "tests" / "stage1" / "test_demo.py").write_text("def test_ok():\n    assert True\n")
+    result = AgentVerifier(client_factory=lambda: FakeClient()).verify(path)
+    live = live_tests(result)
+    assert len(live) == 1 and not live[0].passed
+
+
+def test_missing_exercise_file_fails_instead_of_raising(tmp_path, monkeypatch):
+    path = make_course(tmp_path, monkeypatch)
+    os.remove(path)
+    result = AgentVerifier(client_factory=lambda: FakeClient()).verify(path)
+    assert not result.passed
+
+
+def test_unreadable_exercise_file_fails_instead_of_raising(tmp_path, monkeypatch):
+    path = make_course(tmp_path, monkeypatch)
+    with open(path, "wb") as f:
+        f.write(b"\xff\xfe\x00bad bytes")
+    result = AgentVerifier(client_factory=lambda: FakeClient()).verify(path)
+    assert not result.passed
+
+
+def test_fresh_import_drops_every_submodule_of_the_top_level_package(tmp_path, monkeypatch):
+    import sys
+
+    from verifier.agent import _fresh_import
+
+    path = make_course(tmp_path, monkeypatch)
+    stale = SimpleNamespace()
+    monkeypatch.setitem(sys.modules, "exercises.stage1.helper", stale)
+    monkeypatch.setitem(sys.modules, "exercises_other", stale)
+    _fresh_import("exercises.stage1.demo")
+    assert sys.modules.get("exercises.stage1.helper") is not stale
+    assert sys.modules.get("exercises_other") is stale
+
+
+def test_exported_exercise_module_does_not_redirect_the_check(tmp_path, monkeypatch):
+    path = make_course(tmp_path, monkeypatch, exercise=SCAFFOLD)
+    monkeypatch.setenv("EXERCISE_MODULE", "exercises.stage1.reference_solution")
+    (tmp_path / "exercises" / "stage1" / "reference_solution.py").write_text(textwrap.dedent(SOLVED))
+    result = AgentVerifier(client_factory=lambda: FakeClient()).verify(path)
+    assert not by_name(result)["test_say_returns_the_text"].passed
+    assert not result.passed
+
+
+def test_fixed_subprocess_does_not_see_the_api_key(tmp_path, monkeypatch):
+    path = make_course(tmp_path, monkeypatch, fixed_test='''
+        import os
+
+
+        def test_no_key_in_env():
+            assert "ANTHROPIC_API_KEY" not in os.environ
+            assert "EXERCISE_MODULE" not in os.environ
+    ''')
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-secret")
+    monkeypatch.setenv("EXERCISE_MODULE", "whatever")
+    result = AgentVerifier(client_factory=lambda: FakeClient()).verify(path)
+    assert result.passed, [(t.name, t.message) for t in result.tests]
+
+
+def test_default_client_is_built_with_timeout_and_one_retry(tmp_path, monkeypatch):
+    import anthropic
+
+    seen = {}
+
+    class Spy:
+        def __init__(self, **kwargs):
+            seen.update(kwargs)
+
+    monkeypatch.setattr(anthropic, "Anthropic", Spy)
+    exercise = SOLVED + "\n\ndef offline(client):\n    return 'ok'\n"
+    path = make_course(tmp_path, monkeypatch, exercise=exercise,
+                       live=[{"call": "exercises.stage1.demo:offline", "expect": {"non_empty": True}}])
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-not-a-real-key")
+    result = AgentVerifier().verify(path)
+    assert result.passed, [(t.name, t.message) for t in result.tests]
+    assert seen == {"timeout": 60, "max_retries": 1}

@@ -36,11 +36,21 @@ def _check_syntax(exercise_path: str) -> tuple[bool, str]:
         return True, ""
     except SyntaxError as e:
         return False, f"SyntaxError on line {e.lineno}: {e.msg}"
+    except (OSError, UnicodeDecodeError, ValueError) as e:
+        return False, f"Could not read {exercise_path}: {type(e).__name__}: {e}"
 
 
-def _run_pytest(test_relative: str) -> tuple[list[TestResult], str | None]:
+def _run_pytest(test_relative: str, env: dict | None = None) -> tuple[list[TestResult], str | None]:
+    return _parse_pytest_output(_run_pytest_raw(test_relative, env))
+
+
+def _run_pytest_raw(test_relative: str, env: dict | None = None) -> str:
+    """Run pytest on a file under the course root and return its combined output.
+
+    `env` replaces os.environ as the base environment; PYTHONPATH is always set to the course root.
+    """
     test_path = str(ROOT / test_relative)
-    env = {**os.environ, "PYTHONPATH": str(ROOT)}
+    env = {**(os.environ if env is None else env), "PYTHONPATH": str(ROOT)}
     result = subprocess.run(
         [sys.executable, "-m", "pytest", test_path,
          "-v", "--tb=short", "--no-header", "--capture=no"],
@@ -49,7 +59,7 @@ def _run_pytest(test_relative: str) -> tuple[list[TestResult], str | None]:
         cwd=str(ROOT),
         env=env,
     )
-    return _parse_pytest_output(result.stdout + result.stderr)
+    return result.stdout + result.stderr
 
 
 def _parse_pytest_output(output: str) -> tuple[list[TestResult], str | None]:

@@ -75,6 +75,16 @@ def _describe_error(error: BaseException) -> str:
     return _short(message)
 
 
+def _collection_error(output: str) -> str:
+    """Pull the exception out of pytest output when no test could be collected."""
+    lines = output.splitlines()
+    for line in lines:
+        if line.startswith("ERROR ") and " - " in line:
+            return _short(line[len("ERROR "):])
+    errors = [ln[1:].strip() for ln in lines if ln.startswith("E ")]
+    return _short(" ".join(errors[-3:])) if errors else ""
+
+
 def _check_expectation(result: Any, expect: dict) -> tuple[bool, str]:
     """Return (passed, message). All keys in `expect` must hold."""
     if not isinstance(expect, dict) or not expect:
@@ -112,9 +122,9 @@ def _check_expectation(result: Any, expect: dict) -> tuple[bool, str]:
 def _fresh_import(module_name: str):
     """Import `module_name` from the course root, dropping any cached copy first."""
     root = str(local.ROOT)
-    parts = module_name.split(".")
-    for i in range(1, len(parts) + 1):
-        sys.modules.pop(".".join(parts[:i]), None)
+    top = module_name.split(".")[0]
+    for name in [n for n in sys.modules if n == top or n.startswith(top + ".")]:
+        del sys.modules[name]
     importlib.invalidate_caches()
     added = root not in sys.path
     if added:
@@ -138,9 +148,9 @@ def _run_live_call(spec: dict, client: Any) -> TestResult:
         if not callable(func):
             return TestResult(name, False, f"{module_name} has no function {func_name!r}")
         result = func(client, *spec.get("args", []))
+        passed, message = _check_expectation(result, spec.get("expect"))
     except (Exception, SystemExit) as e:
         return TestResult(name, False, _describe_error(e))
-    passed, message = _check_expectation(result, spec.get("expect"))
     return TestResult(name, passed, message)
 
 
@@ -151,6 +161,11 @@ class AgentVerifier(BaseVerifier):
         self._client_factory = client_factory
 
     def verify(self, exercise_path: str) -> VerifyResult:
+        if self._client_factory is None:
+            # Load .env first so an AGENT_MODEL set there wins over the course default.
+            from dotenv import load_dotenv
+
+            load_dotenv(local.ROOT / ".env")
         with _default_model_env():
             return self._verify(exercise_path)
 
@@ -167,12 +182,17 @@ class AgentVerifier(BaseVerifier):
             return self._failed(exercise_path, "config", "no agent_checks.fixed for this exercise in curriculum.yaml")
 
         fixed = checks["fixed"]
+        # The fixed check must test the learner's file and must never see the learner's key.
+        env = {k: v for k, v in os.environ.items() if k not in ("EXERCISE_MODULE", "ANTHROPIC_API_KEY")}
         try:
-            tests, extra = local._run_pytest(fixed)
+            output = local._run_pytest_raw(fixed, env)
         except Exception as e:
             return self._failed(exercise_path, "fixed check", f"could not run {fixed}: {_describe_error(e)}")
+        tests, extra = local._parse_pytest_output(output)
         if not tests:
-            tests = [TestResult("fixed check", False, f"pytest collected no tests from {fixed} (import or syntax error?)")]
+            detail = _collection_error(output)
+            message = f"pytest collected no tests from {fixed}" + (f": {detail}" if detail else " (import or syntax error?)")
+            tests = [TestResult("fixed check", False, message)]
 
         live = checks.get("live") or []
         if live and not all(t.passed for t in tests):
@@ -190,9 +210,6 @@ class AgentVerifier(BaseVerifier):
     def _run_live(self, live: list[dict]) -> list[TestResult]:
         factory = self._client_factory
         if factory is None:
-            from dotenv import load_dotenv
-
-            load_dotenv(local.ROOT / ".env")
             if not os.environ.get("ANTHROPIC_API_KEY"):
                 return [TestResult(
                     LIVE_NAME,
@@ -203,7 +220,7 @@ class AgentVerifier(BaseVerifier):
             def factory():
                 import anthropic
 
-                return anthropic.Anthropic()
+                return anthropic.Anthropic(timeout=60, max_retries=1)
 
         try:
             client = factory()
