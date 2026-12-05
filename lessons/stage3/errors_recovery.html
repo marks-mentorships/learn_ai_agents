@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Errors and recovery</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Errors and recovery</h1>
+<blockquote>
+<p><strong>Before you start.</strong> This lesson queries <code>LEARN_SNOWFLAKE.RAW</code> from Stage 3 of the Snowflake course (or <code>uv run snowflake-learn catch-up 3</code>, run from the <code>snowflake</code> folder) over the <code>[learn]</code> connection.</p>
+</blockquote>
+<p>Claude writes SQL, and some of it will be wrong. It guesses a table name, misspells a column, or leaves out an input. In your <code>agent_loop</code> solution any of these raises inside <code>run_sql</code>, the exception climbs out of the loop, and the whole run dies. The user gets a traceback instead of an answer.</p>
+<p>An agent should treat a failed tool like a person treats a failed query: read the error, fix the query, try again. For that, Claude has to see the error.</p>
+<h2>An error is a result</h2>
+<p>When a tool fails, send a <code>tool_result</code> anyway, with <code>is_error</code> set (<a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls#handling-errors-with-is_error">handling errors with is_error</a>):</p>
+<pre><code class="language-python">{
+    &quot;type&quot;: &quot;tool_result&quot;,
+    &quot;tool_use_id&quot;: &quot;toolu_01A&quot;,
+    &quot;content&quot;: &quot;ProgrammingError: 002003 (42S02): SQL compilation error:\nObject 'LEARN_SNOWFLAKE.RAW.RAW_ORDER' does not exist or not authorized.&quot;,
+    &quot;is_error&quot;: True,
+}
+</code></pre>
+<p>Three things make this work:</p>
+<ul>
+<li><strong>Same shape as a success.</strong> The API still needs one <code>tool_result</code> per <code>tool_use</code>. An error result fills that slot, so the next call does not fail.</li>
+<li><strong>The type and the message.</strong> <code>f"{type(e).__name__}: {e}"</code> gives Claude <code>ProgrammingError</code> and the Snowflake text. The docs ask for instructive messages: say what went wrong, not just &ldquo;failed&rdquo;.</li>
+<li><strong><code>is_error: True</code>.</strong> Claude knows the content is an error, not data.</li>
+</ul>
+<h2>One function for every tool</h2>
+<p>Put the dispatch and the error handling in one place:</p>
+<pre><code class="language-python">def run_tool(conn, name, tool_input, tool_use_id):
+    try:
+        if name == &quot;run_sql&quot;:
+            content = json.dumps(run_sql(conn, tool_input[&quot;sql&quot;]))
+        elif name == &quot;describe_table&quot;:
+            content = json.dumps(describe_table(conn, tool_input[&quot;table&quot;]))
+        else:
+            available = &quot;, &quot;.join(tool[&quot;name&quot;] for tool in TOOLS)
+            return {&quot;type&quot;: &quot;tool_result&quot;, &quot;tool_use_id&quot;: tool_use_id,
+                    &quot;content&quot;: f&quot;Unknown tool {name!r}. Available tools: {available}.&quot;, &quot;is_error&quot;: True}
+    except Exception as e:
+        return {&quot;type&quot;: &quot;tool_result&quot;, &quot;tool_use_id&quot;: tool_use_id,
+                &quot;content&quot;: f&quot;{type(e).__name__}: {e}&quot;, &quot;is_error&quot;: True}
+    return {&quot;type&quot;: &quot;tool_result&quot;, &quot;tool_use_id&quot;: tool_use_id, &quot;content&quot;: content}
+</code></pre>
+<ul>
+<li><code>tool_input["sql"]</code> is inside the <code>try</code>. If Claude sends <code>{"query": ...}</code> instead, the <code>KeyError: 'sql'</code> goes back as an error result too.</li>
+<li><code>json.dumps</code> is inside the <code>try</code>. A value it cannot encode becomes an error result, not a crash.</li>
+<li>An unknown name lists the real tools, so Claude can pick one of them next turn.</li>
+</ul>
+<p>The loop then calls <code>run_tool(conn, block.name, block.input, block.id)</code> for every <code>tool_use</code> block. Nothing else changes.</p>
+<h2>Tell Claude what to do with an error</h2>
+<p>A result marked as an error is only half of it. The system prompt says what to do next:</p>
+<blockquote>
+<p>A tool result marked as an error says what went wrong. Read it and try another approach: if a table does not exist, list the tables with SHOW TABLES IN SCHEMA LEARN_SNOWFLAKE.RAW, or check a name with describe_table.</p>
+</blockquote>
+<p><code>run_sql</code>&rsquo;s description now allows <code>SHOW</code> too, so Claude has a way to look around. With both in place, the live question &ldquo;How many rows are in LEARN_SNOWFLAKE.RAW.RAW_ORDER?&rdquo; often goes like this:</p>
+<table>
+<thead>
+<tr>
+<th>Turn</th>
+<th>Claude does</th>
+<th>Your result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><code>SELECT COUNT(*) FROM LEARN_SNOWFLAKE.RAW.RAW_ORDER</code></td>
+<td>Error: object does not exist</td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>SHOW TABLES IN SCHEMA LEARN_SNOWFLAKE.RAW</code></td>
+<td><code>RAW_CUSTOMERS</code>, <code>RAW_ORDERS</code>, <code>RAW_PAYMENTS</code>, <code>ORDER_EVENTS</code></td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>SELECT COUNT(*) FROM LEARN_SNOWFLAKE.RAW.RAW_ORDERS</code></td>
+<td>99</td>
+</tr>
+<tr>
+<td>4</td>
+<td>&ldquo;RAW_ORDER does not exist; RAW_ORDERS has 99 rows.&rdquo;</td>
+<td>(<code>end_turn</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>Claude may also guess <code>RAW_ORDERS</code> straight away after the error and finish in three turns. Either way the loop ends on <code>end_turn</code> with 99 in the answer.</p>
+<h2>Retries cost turns</h2>
+<p>Claude may call a failing tool again with a new <code>tool_use</code> block, and again. The docs say to limit how many retries your loop allows. You already do: <code>max_turns</code> caps every call, retries included. If a run ends with <code>stop: "max_turns"</code> after a string of errors, the answer is not finished and the caller should know.</p>
+<h2>What the check costs</h2>
+<p>The live check takes 3 to 5 calls. The <code>SHOW TABLES</code> result is wide (one row per table with many columns, such as <code>rows</code>, <code>bytes</code> and <code>owner</code>), and every later call resends it. Say 5 calls with 10,000 input tokens between them and 1,500 output tokens, thinking included. At the Claude Haiku 5.5 prices in the course README ($0.10 per million input tokens, $0.50 per million output tokens), that is $0.001 for input plus $0.00075 for output: under $0.002 per live check, or about 500 checks for one dollar. The <code>SHOW</code> and <code>COUNT(*)</code> queries come from your Snowflake trial credits.</p>
+<h2>Common pitfalls</h2>
+<ul>
+<li><strong>Catching the error and re-raising.</strong> The point is to return it. Only <code>run_tool</code> catches; the loop never sees an exception from a tool.</li>
+<li><strong>Skipping the result for a failed tool.</strong> Every <code>tool_use</code> needs a <code>tool_result</code>, or the next call is rejected.</li>
+<li><strong>A bare <code>"failed"</code> as content.</strong> Claude cannot fix what it cannot see. Send the type and the message.</li>
+<li><strong>Hiding the error from yourself.</strong> The error goes to Claude, and it stays in <code>messages</code>. When a run goes wrong, print the conversation and read the error results.</li>
+</ul>
+<h2>Walkthrough</h2>
+<ol>
+<li>Open <code>exercises/stage3/tool_errors.py</code>. <code>SYSTEM</code>, <code>TOOLS</code>, <code>run_sql</code> and <code>describe_table</code> are ready-made.</li>
+<li>Write <code>run_tool</code>, then <code>run_agent</code> using it. Press <code>v</code>.</li>
+<li>The live check asks about <code>RAW_ORDER</code>, a table that does not exist, and expects <code>stop</code> equal to <code>end_turn</code> and <code>99</code> in the answer. If the answer has no 99 in it, Claude took a different path through the errors: press <code>v</code> again.</li>
+</ol>
+<link rel="stylesheet" href="../../../assets/ask.css">
+<script src="../../../assets/ask.js"></script>
+</body>
+</html>

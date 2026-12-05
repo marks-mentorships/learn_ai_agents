@@ -177,3 +177,68 @@ stages:
               with: [client, snowflake]
               args: ["How many rows are in LEARN_SNOWFLAKE.RAW.RAW_ORDERS?"]
               expect: {contains: "99"}
+
+  - id: stage_3_agent_loop
+    title: "Stage 3 — The agent loop"
+    items:
+      - id: agent_loop_lesson
+        title: "The agent loop"
+        type: lesson
+        file: lessons/stage3/agent_loop.html
+        quiz: quiz/stage3.yaml
+
+      - id: agent_loop
+        title: "Loop until Claude is done"
+        type: exercise
+        lesson:   lessons/stage3/agent_loop.html
+        exercise: exercises/stage3/agent_loop.py
+        original: originals/stage3/agent_loop.py
+        hints:    hints/stage3/agent_loop.md
+        quiz:     quiz/stage3.yaml
+        verifier: agent
+        agent_checks:
+          fixed: tests/stage3/test_agent_loop.py
+          live:
+            - call: "exercises.stage3.agent_loop:run_agent"
+              with: [client, snowflake]
+              args: ["Which payment method has the highest total amount in LEARN_SNOWFLAKE.RAW.RAW_PAYMENTS?"]
+              expect:
+                contains: {answer: credit_card}
+                equals: {stop: end_turn}
+
+      - id: stop_conditions
+        title: "Know why the loop stopped"
+        type: exercise
+        lesson:   lessons/stage3/agent_loop.html
+        exercise: exercises/stage3/stop_conditions.py
+        original: originals/stage3/stop_conditions.py
+        hints:    hints/stage3/stop_conditions.md
+        quiz:     quiz/stage3.yaml
+        verifier: agent
+        agent_checks:
+          fixed: tests/stage3/test_stop_conditions.py
+
+      - id: errors_recovery
+        title: "Errors and recovery"
+        type: lesson
+        file: lessons/stage3/errors_recovery.html
+        quiz: quiz/stage3.yaml
+
+      - id: tool_errors
+        title: "Turn tool errors into results"
+        type: exercise
+        lesson:   lessons/stage3/errors_recovery.html
+        exercise: exercises/stage3/tool_errors.py
+        original: originals/stage3/tool_errors.py
+        hints:    hints/stage3/tool_errors.md
+        quiz:     quiz/stage3.yaml
+        verifier: agent
+        agent_checks:
+          fixed: tests/stage3/test_tool_errors.py
+          live:
+            - call: "exercises.stage3.tool_errors:run_agent"
+              with: [client, snowflake]
+              args: ["How many rows are in LEARN_SNOWFLAKE.RAW.RAW_ORDER? If that table does not exist, find the right one."]
+              expect:
+                equals: {stop: end_turn}
+                contains: {answer: "99"}

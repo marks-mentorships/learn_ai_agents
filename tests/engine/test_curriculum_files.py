@@ -5,6 +5,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 PATH_KEYS = ("file", "lesson", "exercise", "original", "hints", "quiz")
 EXPECTATIONS = {"non_empty", "startswith", "keys", "equals", "contains"}
+FIXED_ONLY = {"stop_conditions"}
 
 
 def _items():
@@ -38,8 +39,8 @@ def test_every_exercise_uses_the_agent_verifier_with_known_checks():
         checks = item.get("agent_checks") or {}
         fixed = checks.get("fixed")
         assert fixed and (ROOT / fixed).exists(), f"{item['id']} has no agent_checks.fixed file"
-        live = checks.get("live")
-        assert live, f"{item['id']} has no agent_checks.live calls"
+        live = checks.get("live") or []
+        assert bool(live) is (item["id"] not in FIXED_ONLY), f"{item['id']}: only {sorted(FIXED_ONLY)} may skip agent_checks.live"
         for spec in live:
             module, _, func = spec["call"].partition(":")
             assert (ROOT / item["exercise"]) == ROOT / (module.replace(".", "/") + ".py"), spec["call"]
@@ -112,7 +113,7 @@ def test_a_quiz_shared_by_several_items_is_loaded_once():
     from quiz.loader import load_topics_for_items
 
     with_quiz = [it for it in CURRICULUM if it.quiz_path]
-    assert len(with_quiz) == 15
+    assert len(with_quiz) == 20
     topics = load_topics_for_items(with_quiz)
-    assert len(topics) == 3
-    assert [len(t.questions) for t in topics] == [5, 5, 5]
+    assert len(topics) == 4
+    assert [len(t.questions) for t in topics] == [5, 5, 5, 5]

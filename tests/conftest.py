@@ -33,6 +33,8 @@ class _FakeMessages:
 
     def create(self, **kwargs):
         owner = self._owner
+        if isinstance(kwargs.get("messages"), list):
+            kwargs = {**kwargs, "messages": list(kwargs["messages"])}
         owner.calls.append(kwargs)
         if not owner.responses:
             raise AssertionError("FakeClient ran out of responses")
@@ -41,7 +43,8 @@ class _FakeMessages:
 
 class FakeClient:
     """Stands in for anthropic.Anthropic: `.messages.create(**kwargs)` records kwargs
-    in `.calls` and returns the next response from `responses`."""
+    in `.calls` and returns the next response from `responses`. `messages` is copied
+    when recorded, so a loop that appends to one list still shows what each call sent."""
 
     def __init__(self, responses: list | None = None):
         self.responses = list(responses or [])

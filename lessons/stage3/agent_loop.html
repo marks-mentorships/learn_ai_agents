@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>The agent loop</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>The agent loop</h1>
+<blockquote>
+<p><strong>Before you start.</strong> This stage queries <code>LEARN_SNOWFLAKE.RAW</code> from Stage 3 of the Snowflake course (or <code>uv run snowflake-learn catch-up 3</code>, run from the <code>snowflake</code> folder) over the <code>[learn]</code> connection.</p>
+</blockquote>
+<p>In Stage 2 you made one round trip: Claude asked for a tool, you ran it, Claude answered. If Claude wanted a second tool, you stopped anyway. An agent does not stop there. It keeps going round until Claude says it is done. That loop is the whole difference between a chatbot with tools and an agent.</p>
+<h2>The loop in five lines</h2>
+<pre><code class="language-python">messages = [{&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: question}]
+for turn in range(1, max_turns + 1):
+    reply = client.messages.create(model=model, max_tokens=1024, system=SYSTEM, tools=TOOLS, messages=messages)
+    messages.append({&quot;role&quot;: &quot;assistant&quot;, &quot;content&quot;: reply.content})
+    if reply.stop_reason != &quot;tool_use&quot;:
+        return {&quot;answer&quot;: text_of(reply), &quot;turns&quot;: turn, &quot;stop&quot;: reply.stop_reason}
+    messages.append({&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: run_every_tool(reply)})
+return {&quot;answer&quot;: ..., &quot;turns&quot;: max_turns, &quot;stop&quot;: &quot;max_turns&quot;}
+</code></pre>
+<p>Each turn is one call to Claude. The conversation grows by two messages per turn: Claude&rsquo;s reply, then your tool results. Every call sends the whole conversation again, because the API keeps no memory between calls.</p>
+<p>For &ldquo;Which payment method has the highest total amount in RAW_PAYMENTS?&rdquo; a run often looks like this:</p>
+<table>
+<thead>
+<tr>
+<th>Turn</th>
+<th>Claude does</th>
+<th><code>stop_reason</code></th>
+<th>You append</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Calls <code>describe_table</code> on <code>RAW_PAYMENTS</code></td>
+<td><code>tool_use</code></td>
+<td>The reply, then the column list</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Calls <code>run_sql</code> with a <code>SUM(AMOUNT) ... GROUP BY PAYMENT_METHOD</code></td>
+<td><code>tool_use</code></td>
+<td>The reply, then the totals</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Answers: credit_card, with 87100</td>
+<td><code>end_turn</code></td>
+<td>The reply, and you return</td>
+</tr>
+</tbody>
+</table>
+<p>Claude decides the path. Another run may skip <code>describe_table</code> and query straight away, or ask for both tools in one reply. The loop does not care: it runs whatever Claude asks for until Claude stops asking.</p>
+<h2>The rules that keep the API happy</h2>
+<p>These come from Stage 2 and still hold on every turn (<a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls">handling tool calls</a>):</p>
+<ul>
+<li><strong>Append the reply unchanged.</strong> <code>{"role": "assistant", "content": reply.content}</code>, every block included.</li>
+<li><strong>One user message per turn.</strong> All the <code>tool_result</code> blocks for that reply go in one message, in the order of the <code>tool_use</code> blocks, each with the <code>id</code> of the block it answers.</li>
+<li><strong>Same settings every turn.</strong> <code>model</code>, <code>max_tokens=1024</code>, <code>system=SYSTEM</code>, <code>tools=TOOLS</code>. Leave <code>tool_choice</code> out: with a forced tool, Claude could never answer in text and the loop would only end at <code>max_turns</code>.</li>
+</ul>
+<h2>Thinking blocks go back too</h2>
+<p><code>claude-haiku-5-5</code> thinks by default, so <code>reply.content</code> can start with a <code>thinking</code> block before the text and <code>tool_use</code> blocks. When you return tool results, Claude carries on the same answer it started, and it needs its earlier reasoning to do that. The docs are firm: pass every <code>thinking</code> block back &ldquo;complete and unmodified, alongside the <code>tool_use</code> block it accompanied&rdquo; (<a href="https://platform.claude.com/docs/en/build-with-claude/thinking#preserving-thinking-blocks">preserving thinking blocks</a>, and the worked example in <a href="https://platform.claude.com/docs/en/build-with-claude/thinking-tool-workflows">thinking in tool workflows</a>).</p>
+<p>Appending <code>reply.content</code> as it is does this for free. The mistake is to rebuild the assistant message from only the <code>tool_use</code> blocks. That drops the thinking, and the next call can fail.</p>
+<p>Thinking tokens also count toward <code>max_tokens</code>, which is why this stage uses 1024 instead of Stage 2&rsquo;s 512.</p>
+<h2>Why it stopped</h2>
+<p><code>stop_reason</code> tells you why each reply ended (<a href="https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons">stop reasons</a>). The loop reads it after every call:</p>
+<table>
+<thead>
+<tr>
+<th><code>stop_reason</code></th>
+<th>Meaning</th>
+<th>The loop</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tool_use</code></td>
+<td>Claude wants tools run</td>
+<td>Run them, loop again</td>
+</tr>
+<tr>
+<td><code>end_turn</code></td>
+<td>Claude is done</td>
+<td>Return, <code>stop: "end_turn"</code></td>
+</tr>
+<tr>
+<td><code>max_tokens</code></td>
+<td>The reply hit <code>max_tokens</code> and was cut off</td>
+<td>Return, <code>stop: "max_tokens"</code></td>
+</tr>
+<tr>
+<td><code>refusal</code>, <code>stop_sequence</code></td>
+<td>Claude declined, or hit one of your stop sequences</td>
+<td>Return the reason as <code>stop</code></td>
+</tr>
+<tr>
+<td>(none)</td>
+<td><code>max_turns</code> calls went by and Claude still wanted a tool</td>
+<td>Return, <code>stop: "max_turns"</code></td>
+</tr>
+</tbody>
+</table>
+<p>Only <code>tool_use</code> keeps going. That one rule handles every other case: whatever the reason, the loop returns it, and the caller decides what to do with an answer that ended early.</p>
+<p>Two of these need care:</p>
+<ul>
+<li><strong><code>max_tokens</code> with a <code>tool_use</code> block.</strong> A reply cut off mid-tool-call can end in a <code>tool_use</code> block whose input is half written. Never run it. Check <code>stop_reason</code> first, then look for <code>tool_use</code> blocks.</li>
+<li><strong><code>max_turns</code>.</strong> The last reply asked for a tool, so it may have no text at all. In <code>stop_conditions</code> you keep the last text Claude wrote in any reply (&ldquo;I will look at the columns first.&rdquo;) and return that, or <code>""</code> if there was none.</li>
+</ul>
+<p>You will also see <code>pause_turn</code> in the docs. It only happens with server tools, the ones Anthropic runs for you, such as web search. Your tools are all client tools, so this loop never gets it.</p>
+<h2>Count the turns</h2>
+<p><code>turns</code> is the number of calls to Claude, not the number of tools run. A reply that asks for two tools is still one turn. <code>max_turns</code> caps the calls, and with them the cost: each turn resends the whole conversation, so a loop that never ends would never stop costing money. Stage 4 adds more guardrails; the turn limit is the first.</p>
+<h2>What the check costs</h2>
+<p>The live check for <code>agent_loop</code> usually takes 3 to 5 calls, and each call resends a longer conversation. Say 4 calls with about 6,000 input tokens between them, and 300 output tokens each (thinking included), so 1,200 output tokens. At the Claude Haiku 5.5 prices in the course README ($0.10 per million input tokens, $0.50 per million output tokens), that is 6,000 x $0.10 / 1,000,000 = $0.0006 for input plus 1,200 x $0.50 / 1,000,000 = $0.0006 for output: about $0.0012 per live check, or roughly 800 checks for one dollar. <code>stop_conditions</code> has no live check, so it costs nothing.</p>
+<h2>Common pitfalls</h2>
+<ul>
+<li><strong>Rebuilding the assistant message.</strong> Send <code>reply.content</code>, not a list you built from the <code>tool_use</code> blocks.</li>
+<li><strong>Counting tools as turns.</strong> <code>turns</code> goes up once per <code>client.messages.create</code> call.</li>
+<li><strong>Treating <code>max_tokens</code> like <code>tool_use</code>.</strong> Only <code>tool_use</code> means the tool calls are complete.</li>
+<li><strong>A <code>while True</code> loop.</strong> Without <code>max_turns</code>, a model that keeps asking for tools keeps you paying. Use <code>for turn in range(1, max_turns + 1)</code>.</li>
+<li><strong>Resetting <code>messages</code> each turn.</strong> The list must grow. If each call sends only the question, Claude starts over every time.</li>
+</ul>
+<h2>Walkthrough</h2>
+<ol>
+<li>Open <code>exercises/stage3/agent_loop.py</code>. <code>SYSTEM</code>, <code>TOOLS</code>, <code>run_sql</code> and <code>describe_table</code> are ready-made. Write <code>run_agent</code>. Press <code>v</code>.</li>
+<li>The live check asks which payment method has the highest total in <code>RAW_PAYMENTS</code>. It expects <code>credit_card</code> in the answer and <code>stop</code> equal to <code>end_turn</code>. If the answer says &ldquo;credit card&rdquo; without the underscore, Claude reworded the value: press <code>v</code> again.</li>
+<li>Open <code>exercises/stage3/stop_conditions.py</code>. The same loop, but now <code>stop</code> must say exactly why it ended, and <code>max_turns</code> returns the last text seen. Fixed tests only.</li>
+</ol>
+<link rel="stylesheet" href="../../../assets/ask.css">
+<script src="../../../assets/ask.js"></script>
+</body>
+</html>
