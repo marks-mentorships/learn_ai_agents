@@ -511,3 +511,255 @@ def test_default_client_is_built_with_timeout_and_one_retry(tmp_path, monkeypatc
     result = AgentVerifier().verify(path)
     assert result.passed, [(t.name, t.message) for t in result.tests]
     assert seen == {"timeout": 60, "max_retries": 1}
+
+
+# ---- live-call resources (`with`), `contains`, and the fake_conn fixture ----
+
+DB_EXERCISE = '''
+def both(client, conn, n):
+    cur = conn.cursor()
+    cur.execute("select 1")
+    return {"client": client.marker, "n": n, "col": cur.description[0][0], "rows": cur.fetchall()}
+
+
+def swapped(conn, client):
+    return {"first_is_conn": hasattr(conn, "cursor"), "second": client.marker}
+
+
+def db_only(conn, n):
+    cur = conn.cursor()
+    cur.execute("select 1")
+    return f"row {cur.fetchone()[0] + n}"
+
+
+def no_resources(a):
+    return a
+
+
+def blow_up(conn):
+    raise RuntimeError("learner bug")
+'''
+
+
+def _db_course(tmp_path, monkeypatch, live):
+    path = make_course(tmp_path, monkeypatch, exercise=DB_EXERCISE, live=live)
+    (tmp_path / "tests" / "stage1" / "test_demo.py").write_text("def test_ok():\n    assert True\n")
+    return path
+
+
+def test_live_with_client_and_snowflake_passes_both_in_order(tmp_path, monkeypatch, fake_conn):
+    path = _db_course(tmp_path, monkeypatch, live=[
+        {"call": "exercises.stage1.demo:both", "with": ["client", "snowflake"], "args": [7],
+         "expect": {"equals": {"client": "stub", "n": 7, "col": "ONE"}}},
+        {"call": "exercises.stage1.demo:swapped", "with": ["snowflake", "client"],
+         "expect": {"equals": {"first_is_conn": True, "second": "stub"}}},
+    ])
+    conn = fake_conn({"select 1": (["ONE"], [(1,)])})
+    result = AgentVerifier(client_factory=lambda: SimpleNamespace(marker="stub"),
+                           snowflake_factory=lambda: conn).verify(path)
+    assert result.passed, [(t.name, t.message) for t in result.tests]
+    assert len(live_tests(result)) == 2
+    assert conn.executed == ["select 1"]
+
+
+def test_live_without_client_needs_no_key(tmp_path, monkeypatch, fake_conn):
+    live = [{"call": "exercises.stage1.demo:db_only", "with": ["snowflake"], "args": [4], "expect": {"startswith": "row 5"}},
+            {"call": "exercises.stage1.demo:no_resources", "with": [], "args": ["hi"], "expect": {"startswith": "hi"}}]
+    path = _db_course(tmp_path, monkeypatch, live=live)
+    conn = fake_conn({"select 1": (["ONE"], [(1,)])})
+    result = AgentVerifier(snowflake_factory=lambda: conn).verify(path)
+    assert result.passed, [(t.name, t.message) for t in result.tests]
+    assert len(live_tests(result)) == 2
+    assert not os.environ.get("ANTHROPIC_API_KEY")
+
+
+def test_live_snowflake_connect_failure_is_one_clear_test(tmp_path, monkeypatch):
+    live = [
+        {"call": "exercises.stage1.demo:db_only", "with": ["snowflake"], "args": [1], "expect": {"non_empty": True}},
+        {"call": "exercises.stage1.demo:swapped", "with": ["snowflake", "client"], "expect": {"keys": ["second"]}},
+        {"call": "exercises.stage1.demo:no_resources", "with": [], "args": ["ok"], "expect": {"startswith": "ok"}},
+    ]
+    path = _db_course(tmp_path, monkeypatch, live)
+    monkeypatch.setenv("SNOWFLAKE_CONNECTION", "mine")
+
+    def refuse():
+        raise OSError("account not found")
+
+    result = AgentVerifier(client_factory=lambda: SimpleNamespace(marker="stub"), snowflake_factory=refuse).verify(path)
+    failed = [t for t in live_tests(result) if not t.passed]
+    assert len(failed) == 1
+    assert "connections.toml" in failed[0].message
+    assert "[mine]" in failed[0].message
+    assert "account not found" in failed[0].message
+    passed = [t for t in live_tests(result) if t.passed]
+    assert [t.name for t in passed] == ["live call: exercises.stage1.demo:no_resources"]
+
+
+def test_snowflake_connect_uses_the_named_connection_by_default(tmp_path, monkeypatch):
+    snowflake_connector = pytest.importorskip("snowflake.connector")
+    seen = []
+
+    def spy(**kwargs):
+        seen.append(kwargs)
+        raise OSError("stop here")
+
+    monkeypatch.setattr(snowflake_connector, "connect", spy)
+    live = [{"call": "exercises.stage1.demo:db_only", "with": ["snowflake"], "args": [1], "expect": {"non_empty": True}}]
+    path = _db_course(tmp_path, monkeypatch, live)
+    monkeypatch.delenv("SNOWFLAKE_CONNECTION", raising=False)
+    AgentVerifier().verify(path)
+    monkeypatch.setenv("SNOWFLAKE_CONNECTION", "other")
+    AgentVerifier().verify(path)
+    assert seen == [{"connection_name": "learn"}, {"connection_name": "other"}]
+
+
+def test_snowflake_connection_closed_after_verify(tmp_path, monkeypatch, fake_conn):
+    live = [{"call": "exercises.stage1.demo:db_only", "with": ["snowflake"], "args": [1], "expect": {"non_empty": True}}]
+    path = _db_course(tmp_path, monkeypatch, live)
+    conn = fake_conn({"select 1": (["ONE"], [(1,)])})
+    AgentVerifier(snowflake_factory=lambda: conn).verify(path)
+    assert conn.closed
+
+
+def test_snowflake_connection_closed_when_the_learner_call_raises(tmp_path, monkeypatch, fake_conn):
+    path = _db_course(tmp_path, monkeypatch, [
+        {"call": "exercises.stage1.demo:blow_up", "with": ["snowflake"], "expect": {"non_empty": True}}])
+    conn = fake_conn({})
+    result = AgentVerifier(snowflake_factory=lambda: conn).verify(path)
+    assert conn.closed
+    assert "learner bug" in live_tests(result)[0].message
+
+
+def test_snowflake_close_error_does_not_escape(tmp_path, monkeypatch, fake_conn):
+    live = [{"call": "exercises.stage1.demo:db_only", "with": ["snowflake"], "args": [1], "expect": {"non_empty": True}}]
+    path = _db_course(tmp_path, monkeypatch, live)
+    conn = fake_conn({"select 1": (["ONE"], [(1,)])})
+
+    def bad_close():
+        raise RuntimeError("close failed")
+
+    conn.close = bad_close
+    result = AgentVerifier(snowflake_factory=lambda: conn).verify(path)
+    assert len(live_tests(result)) == 1
+
+
+def test_snowflake_not_opened_when_fixed_part_fails(tmp_path, monkeypatch):
+    path = make_course(tmp_path, monkeypatch, exercise=SCAFFOLD, live=[
+        {"call": "exercises.stage1.demo:say", "with": ["snowflake"], "expect": {"non_empty": True}}])
+    built = []
+    result = AgentVerifier(snowflake_factory=lambda: built.append(1)).verify(path)
+    assert not result.passed
+    assert built == []
+    assert live_tests(result) == []
+
+
+def test_snowflake_not_opened_when_no_spec_lists_it(tmp_path, monkeypatch):
+    path = make_course(tmp_path, monkeypatch, live=[
+        {"call": "exercises.stage1.demo:say", "expect": {"non_empty": True}}])
+    built = []
+    result = AgentVerifier(client_factory=lambda: FakeClient([text_response("hi")]),
+                           snowflake_factory=lambda: built.append(1)).verify(path)
+    assert result.passed
+    assert built == []
+
+
+@pytest.mark.parametrize(
+    "with_value, fragment",
+    [
+        (["client", "oracle"], "oracle"),
+        (["client", "client"], "client"),
+        (["snowflake", "snowflake"], "snowflake"),
+        ("client", "list"),
+    ],
+)
+def test_unknown_with_entry_fails_clearly(tmp_path, monkeypatch, with_value, fragment):
+    path = make_course(tmp_path, monkeypatch, live=[
+        {"call": "exercises.stage1.demo:say", "with": with_value, "expect": {"non_empty": True}}])
+    built = []
+    result = AgentVerifier(client_factory=lambda: built.append(1) or FakeClient([text_response("hi")]),
+                           snowflake_factory=lambda: built.append(2)).verify(path)
+    failed = [t for t in live_tests(result) if not t.passed]
+    assert len(failed) == 1
+    assert fragment in failed[0].message
+    assert "with" in failed[0].message
+    assert built == []
+    assert not result.passed
+
+
+@pytest.mark.parametrize(
+    "result_value, expect, should_pass",
+    [
+        ("The answer is 99.", {"contains": "ANSWER"}, True),
+        ("The answer is 99.", {"contains": "missing"}, False),
+        (["The answer"], {"contains": "answer"}, False),
+        ({"a": "Total Revenue", "b": "x"}, {"contains": {"a": "revenue"}}, True),
+        ({"a": "Total Revenue", "b": "x"}, {"contains": {"a": "revenue", "b": "y"}}, False),
+        ({"a": "Total Revenue"}, {"contains": {"zzz": "revenue"}}, False),
+        ({"answer": "it is 99"}, {"contains": {"answer": 99}}, True),
+        ({"answer": 99}, {"contains": {"answer": 99}}, False),
+        ("it is 99", {"contains": 99}, True),
+        ("text", {"contains": {"a": "t"}}, False),
+        ({"a": "t"}, {"contains": ["t"]}, False),
+    ],
+)
+def test_contains_on_string_and_dict(result_value, expect, should_pass):
+    from verifier.agent import _check_expectation
+
+    passed, message = _check_expectation(result_value, expect)
+    assert passed is should_pass
+    if not should_pass:
+        assert message
+
+
+def test_contains_failure_message_shows_what_was_found():
+    from verifier.agent import _check_expectation
+
+    passed, message = _check_expectation({"a": "Total Revenue"}, {"contains": {"a": "profit"}})
+    assert not passed
+    assert "profit" in message and "Total Revenue" in message
+
+
+def test_fake_conn_behaves_like_a_cursor(fake_conn):
+    boom = RuntimeError("table does not exist")
+    conn = fake_conn({
+        "select a, b from t": (["A", "B"], [(1, "x"), (2, "y"), (3, "z")]),
+        "select bad": boom,
+    })
+    cur = conn.cursor()
+    assert cur.description is None
+    cur.execute("select a, b from t")
+    assert [d[0] for d in cur.description] == ["A", "B"]
+    assert all(len(d) == 7 for d in cur.description)
+    assert cur.fetchone() == (1, "x")
+    assert cur.fetchmany(1) == [(2, "y")]
+    assert cur.fetchall() == [(3, "z")]
+    assert cur.fetchall() == []
+    assert cur.fetchone() is None
+    with pytest.raises(RuntimeError, match="does not exist"):
+        cur.execute("select bad")
+    with pytest.raises(AssertionError):
+        cur.execute("select unknown")
+    assert conn.executed == ["select a, b from t", "select bad", "select unknown"]
+    cur.close()
+    assert cur.closed
+    with conn.cursor() as ctx_cur:
+        ctx_cur.execute("select a, b from t")
+    assert ctx_cur.closed
+    assert not conn.closed
+    conn.close()
+    assert conn.closed
+
+
+def test_fake_conn_accepts_a_callable(fake_conn):
+    def respond(sql):
+        if "fail" in sql:
+            return ValueError("nope")
+        return (["SQL"], [(sql,)])
+
+    conn = fake_conn(respond)
+    cur = conn.cursor()
+    cur.execute("select 5")
+    assert cur.fetchall() == [("select 5",)]
+    with pytest.raises(ValueError):
+        cur.execute("select fail")
+    assert conn.executed == ["select 5", "select fail"]

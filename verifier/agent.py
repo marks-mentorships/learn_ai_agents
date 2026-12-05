@@ -12,10 +12,22 @@ Reads `agent_checks` from the matching curriculum.yaml item:
             args: ["What is 2 + 2?"]
             expect: {non_empty: true}
 
+A live call can also reach Snowflake. `with` lists the resources passed to the
+function, in order, before `args` (default `[client]`):
+
+    live:
+      - call: "exercises.stage3.run_sql:answer"
+        with: [client, snowflake]
+        args: ["How many customers are there?"]
+        expect: {contains: {answer: "100"}}
+
 The fixed part runs the pytest file against the learner's module with a fake
-client. The live part runs only when the fixed part passed with at least one
-test: it imports the learner's module fresh, calls `func(client, *args)` with a
-real client, and checks the result against one expectation. See ADR 0002.
+client (and `fake_conn` for SQL). The live part runs only when the fixed part
+passed with at least one test: it imports the learner's module fresh, builds only
+the resources some live call lists, calls `func(*resources, *args)`, and checks
+the result against one expectation. The Snowflake connection uses
+`SNOWFLAKE_CONNECTION` (default `learn`) and is closed after the run.
+See ADR 0002.
 """
 
 from __future__ import annotations
@@ -35,6 +47,8 @@ from .local import _collection_error, _short
 
 DEFAULT_MODEL = "claude-haiku-5-5"
 LIVE_NAME = "live call"
+DEFAULT_SNOWFLAKE_CONNECTION = "learn"
+RESOURCES = ("client", "snowflake")
 
 
 @contextlib.contextmanager
@@ -81,11 +95,18 @@ def _same(actual: Any, wanted: Any) -> bool:
     return actual == wanted
 
 
+def _holds(actual: Any, wanted: Any) -> bool:
+    """True when `actual` is a string that contains str(wanted), ignoring case."""
+    return isinstance(actual, str) and _fold(str(wanted)) in _fold(actual)
+
+
 def _check_expectation(result: Any, expect: dict) -> tuple[bool, str]:
     """Return (passed, message). All keys in `expect` must hold.
 
-    `startswith` and string values in `equals` ignore case and surrounding whitespace,
-    so `SELECT` matches `select`. `keys` and `non_empty` are exact.
+    `startswith`, `contains` and string values in `equals` ignore case and surrounding
+    whitespace, so `SELECT` matches `select`. `keys` and `non_empty` are exact.
+    `contains` takes a string (the result must be a string holding it) or a mapping
+    (each result[key] must be a string holding the value; numbers compare as text).
     """
     if not isinstance(expect, dict) or not expect:
         return False, "no expectation given for this live call"
@@ -102,6 +123,17 @@ def _check_expectation(result: Any, expect: dict) -> tuple[bool, str]:
         elif key == "startswith":
             if not isinstance(result, str) or not _fold(result).startswith(_fold(str(wanted))):
                 return False, f"expected text starting with {wanted!r}, got {_short(repr(result))}"
+        elif key == "contains":
+            if isinstance(wanted, dict):
+                if not isinstance(result, dict):
+                    return False, f"expected a dict, got {type(result).__name__}"
+                wrong = {k: result.get(k, "<missing>") for k, v in wanted.items() if not _holds(result.get(k), v)}
+                if wrong:
+                    return False, f"expected text containing {_short(repr(wanted))}, got {_short(repr(wrong))} for the differing keys"
+            elif isinstance(wanted, (list, tuple, set, frozenset)):
+                return False, f"contains must be a string or a mapping, got {type(wanted).__name__}"
+            elif not _holds(result, wanted):
+                return False, f"expected text containing {wanted!r}, got {_short(repr(result))}"
         elif key == "keys":
             if not isinstance(result, dict):
                 return False, f"expected a dict, got {type(result).__name__}"
@@ -136,7 +168,7 @@ def _fresh_import(module_name: str):
             sys.path.remove(root)
 
 
-def _run_live_call(spec: dict, client: Any) -> TestResult:
+def _run_live_call(spec: dict, resources: list) -> TestResult:
     call = spec.get("call", "")
     name = f"{LIVE_NAME}: {call}" if call else LIVE_NAME
     try:
@@ -147,7 +179,7 @@ def _run_live_call(spec: dict, client: Any) -> TestResult:
         func = getattr(module, func_name, None)
         if not callable(func):
             return TestResult(name, False, f"{module_name} has no function {func_name!r}")
-        result = func(client, *spec.get("args", []))
+        result = func(*resources, *spec.get("args", []))
         passed, message = _check_expectation(result, spec.get("expect"))
     except (Exception, SystemExit) as e:
         return TestResult(name, False, _describe_error(e))
@@ -157,8 +189,13 @@ def _run_live_call(spec: dict, client: Any) -> TestResult:
 class AgentVerifier(BaseVerifier):
     """Syntax check, fixed pytest check, then live calls with a real client."""
 
-    def __init__(self, client_factory: Callable[[], Any] | None = None):
+    def __init__(
+        self,
+        client_factory: Callable[[], Any] | None = None,
+        snowflake_factory: Callable[[], Any] | None = None,
+    ):
         self._client_factory = client_factory
+        self._snowflake_factory = snowflake_factory
 
     def verify(self, exercise_path: str) -> VerifyResult:
         if self._client_factory is None:
@@ -211,24 +248,98 @@ class AgentVerifier(BaseVerifier):
     def _failed(exercise_path: str, name: str, message: str) -> VerifyResult:
         return VerifyResult(exercise_path=exercise_path, syntax_ok=True, tests=[TestResult(name, False, message)])
 
+    def _client_factory_or_error(self) -> tuple[Callable[[], Any] | None, str]:
+        if self._client_factory is not None:
+            return self._client_factory, ""
+        if not os.environ.get("ANTHROPIC_API_KEY"):
+            return None, "No API key found. Put ANTHROPIC_API_KEY=<your key> in the .env file in the course folder."
+
+        def factory():
+            import anthropic
+
+            return anthropic.Anthropic(timeout=60, max_retries=1)
+
+        return factory, ""
+
+    def _snowflake_factory_or_default(self) -> Callable[[], Any]:
+        if self._snowflake_factory is not None:
+            return self._snowflake_factory
+
+        def factory():
+            import snowflake.connector
+
+            return snowflake.connector.connect(
+                connection_name=os.environ.get("SNOWFLAKE_CONNECTION", DEFAULT_SNOWFLAKE_CONNECTION)
+            )
+
+        return factory
+
     def _run_live(self, live: list[dict]) -> list[TestResult]:
-        factory = self._client_factory
-        if factory is None:
-            if not os.environ.get("ANTHROPIC_API_KEY"):
-                return [TestResult(
-                    LIVE_NAME,
-                    False,
-                    "No API key found. Put ANTHROPIC_API_KEY=<your key> in the .env file in the course folder.",
-                )]
+        specs = [spec if isinstance(spec, dict) else {} for spec in live]
 
-            def factory():
-                import anthropic
+        # Validate every `with` before any resource is built.
+        needs: list[list[str]] = []
+        errors: list[TestResult] = []
+        for spec in specs:
+            entries, error = _read_with(spec)
+            needs.append(entries)
+            if error:
+                call = spec.get("call", "")
+                errors.append(TestResult(f"{LIVE_NAME}: {call}" if call else LIVE_NAME, False, error))
+        if errors:
+            return errors
 
-                return anthropic.Anthropic(timeout=60, max_retries=1)
-
+        wanted = {name for entries in needs for name in entries}
+        resources: dict[str, Any] = {}
+        failures: dict[str, TestResult] = {}
         try:
-            client = factory()
-        except Exception as e:
-            return [TestResult(LIVE_NAME, False, f"could not create the Anthropic client: {_describe_error(e)}")]
+            if "client" in wanted:
+                factory, problem = self._client_factory_or_error()
+                if factory is None:
+                    failures["client"] = TestResult(LIVE_NAME, False, problem)
+                else:
+                    try:
+                        resources["client"] = factory()
+                    except Exception as e:
+                        failures["client"] = TestResult(
+                            LIVE_NAME, False, f"could not create the Anthropic client: {_describe_error(e)}"
+                        )
+            if "snowflake" in wanted:
+                name = os.environ.get("SNOWFLAKE_CONNECTION", DEFAULT_SNOWFLAKE_CONNECTION)
+                try:
+                    resources["snowflake"] = self._snowflake_factory_or_default()()
+                except Exception as e:
+                    failures["snowflake"] = TestResult(
+                        LIVE_NAME,
+                        False,
+                        f"could not connect to Snowflake with [{name}] from ~/.snowflake/connections.toml: {_describe_error(e)}",
+                    )
 
-        return [_run_live_call(spec if isinstance(spec, dict) else {}, client) for spec in live]
+            results = list(failures.values())
+            for spec, entries in zip(specs, needs):
+                if any(entry in failures for entry in entries):
+                    continue
+                results.append(_run_live_call(spec, [resources[entry] for entry in entries]))
+            return results
+        finally:
+            connection = resources.get("snowflake")
+            if connection is not None:
+                try:
+                    connection.close()
+                except Exception:
+                    pass
+
+
+def _read_with(spec: dict) -> tuple[list[str], str]:
+    """Return (resource names, error message) for a live spec's `with`."""
+    entries = spec.get("with", ["client"])
+    if not isinstance(entries, list):
+        return [], f"with must be a list of {' and/or '.join(RESOURCES)}, got {_short(repr(entries))}"
+    seen: list[str] = []
+    for entry in entries:
+        if entry not in RESOURCES:
+            return [], f"with has an unknown entry {_short(repr(entry))}; allowed entries are {', '.join(RESOURCES)}"
+        if entry in seen:
+            return [], f"with lists {entry!r} more than once"
+        seen.append(entry)
+    return seen, ""

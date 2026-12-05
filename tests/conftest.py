@@ -52,3 +52,77 @@ class FakeClient:
 @pytest.fixture
 def fake_client():
     return FakeClient
+
+
+class FakeCursor:
+    """A DB-API cursor over canned results. `execute(sql)` records the SQL on the
+    connection and loads the result for it; `description`, `fetchone`, `fetchmany(n)`
+    and `fetchall` then read from that result."""
+
+    def __init__(self, conn: "FakeConnection"):
+        self._conn = conn
+        self.description = None
+        self._rows: list[tuple] = []
+        self.arraysize = 1
+        self.closed = False
+
+    def execute(self, sql: str, *args, **kwargs):
+        self._conn.executed.append(sql)
+        results = self._conn.results
+        if callable(results):
+            result = results(sql)
+        elif sql in results:
+            result = results[sql]
+        else:
+            raise AssertionError(f"FakeConnection has no result for SQL: {sql!r}")
+        if isinstance(result, Exception):
+            raise result
+        columns, rows = result
+        self.description = [(name, 0, None, None, None, None, True) for name in columns]
+        self._rows = list(rows)
+        return self
+
+    def fetchone(self):
+        return self._rows.pop(0) if self._rows else None
+
+    def fetchmany(self, size: int | None = None):
+        size = self.arraysize if size is None else size
+        taken, self._rows = self._rows[:size], self._rows[size:]
+        return taken
+
+    def fetchall(self):
+        taken, self._rows = self._rows, []
+        return taken
+
+    def close(self):
+        self.closed = True
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+        return False
+
+
+class FakeConnection:
+    """Stands in for a Snowflake connection. `results` maps exact SQL to
+    `(column_names, rows)`, or is a callable `sql -> (column_names, rows)`. A stored
+    Exception is raised when that SQL is executed. `.executed` lists every SQL string
+    run; `.closed` is True after `close()`."""
+
+    def __init__(self, results):
+        self.results = results
+        self.executed: list[str] = []
+        self.closed = False
+
+    def cursor(self):
+        return FakeCursor(self)
+
+    def close(self):
+        self.closed = True
+
+
+@pytest.fixture
+def fake_conn():
+    return FakeConnection
