@@ -112,3 +112,68 @@ stages:
               expect:
                 keys: [metric, table, filters]
                 equals: {table: RAW_ORDERS}
+
+  - id: stage_2_tools
+    title: "Stage 2 — Tools"
+    items:
+      - id: tool_schemas
+        title: "Tools Claude can call"
+        type: lesson
+        file: lessons/stage2/tool_schemas.html
+        quiz: quiz/stage2.yaml
+
+      - id: sql_tools
+        title: "Two Snowflake tools"
+        type: exercise
+        lesson:   lessons/stage2/tool_schemas.html
+        exercise: exercises/stage2/sql_tools.py
+        original: originals/stage2/sql_tools.py
+        hints:    hints/stage2/sql_tools.md
+        quiz:     quiz/stage2.yaml
+        verifier: agent
+        agent_checks:
+          fixed: tests/stage2/test_sql_tools.py
+          live:
+            - call: "exercises.stage2.sql_tools:run_sql"
+              with: [snowflake]
+              args: ["SELECT COUNT(*) AS N FROM LEARN_SNOWFLAKE.RAW.RAW_ORDERS"]
+              expect: {keys: [columns, rows]}
+
+      - id: tool_specs
+        title: "Describe the tools to Claude"
+        type: exercise
+        lesson:   lessons/stage2/tool_schemas.html
+        exercise: exercises/stage2/tool_specs.py
+        original: originals/stage2/tool_specs.py
+        hints:    hints/stage2/tool_specs.md
+        quiz:     quiz/stage2.yaml
+        verifier: agent
+        agent_checks:
+          fixed: tests/stage2/test_tool_specs.py
+          live:
+            - call: "exercises.stage2.tool_specs:pick_tool"
+              args: ["What columns does LEARN_SNOWFLAKE.RAW.RAW_ORDERS have?"]
+              expect: {equals: {name: describe_table}}
+
+      - id: tool_use_cycle
+        title: "The tool use cycle"
+        type: lesson
+        file: lessons/stage2/tool_use_cycle.html
+        quiz: quiz/stage2.yaml
+
+      - id: tool_round_trip
+        title: "One tool round trip"
+        type: exercise
+        lesson:   lessons/stage2/tool_use_cycle.html
+        exercise: exercises/stage2/tool_round_trip.py
+        original: originals/stage2/tool_round_trip.py
+        hints:    hints/stage2/tool_round_trip.md
+        quiz:     quiz/stage2.yaml
+        verifier: agent
+        agent_checks:
+          fixed: tests/stage2/test_tool_round_trip.py
+          live:
+            - call: "exercises.stage2.tool_round_trip:answer"
+              with: [client, snowflake]
+              args: ["How many rows are in LEARN_SNOWFLAKE.RAW.RAW_ORDERS?"]
+              expect: {contains: "99"}

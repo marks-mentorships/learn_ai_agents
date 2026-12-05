@@ -1,0 +1,71 @@
+topic: stage2
+questions:
+  - id: stage2_01
+    difficulty: easy
+    type: multiple_choice
+    prompt: "Claude replies with a tool_use block for run_sql. Who runs the SQL?"
+    options:
+      a: "Anthropic's servers run it on Snowflake"
+      b: "Your code runs it and sends the result back"
+      c: "Claude runs it inside the reply"
+      d: "Snowflake runs it when it reads the reply"
+    answer: b
+    explanation: |
+      Claude only asks. A `tool_use` block names the tool and its input. Your code runs `run_sql`, then sends the result back as a `tool_result` block in the next call.
+    related_item: tool_use_cycle
+
+  - id: stage2_02
+    difficulty: easy
+    type: multiple_choice
+    prompt: 'What does tool_choice={"type": "any"} do?'
+    options:
+      a: "Claude may answer in text or call a tool"
+      b: "Claude must call one named tool"
+      c: "Claude must call one of the tools, and picks which"
+      d: "Claude calls every tool once"
+    answer: c
+    explanation: |
+      `auto`, the default, lets Claude decide whether to call a tool. `any` makes it call one of the tools you sent, but it chooses which. `{"type": "tool", "name": ...}` forces one named tool.
+    related_item: tool_specs
+
+  - id: stage2_03
+    difficulty: medium
+    type: multiple_choice
+    prompt: "Claude has run_sql and describe_table but keeps picking run_sql for questions about columns. What is the best first fix?"
+    options:
+      a: "Rename describe_table to columns"
+      b: "Say in describe_table's description that it returns column names and types, to use before writing SQL"
+      c: "Raise max_tokens"
+      d: "Remove run_sql from TOOLS"
+    answer: b
+    explanation: |
+      Claude picks a tool by reading its description. A description that says when to use the tool is the main lever you have.
+    related_item: tool_specs
+
+  - id: stage2_04
+    difficulty: medium
+    type: multiple_choice
+    prompt: "run_sql returns rows with a Decimal and a date, and json.dumps(result) raises TypeError. What does sql_tools do about it?"
+    options:
+      a: "Drop those columns"
+      b: "Send the Python dict to Claude as it is"
+      c: "Turn any value that is not None, str, int, float or bool into str(value)"
+      d: "Cast every column to VARCHAR in SQL"
+    answer: c
+    explanation: |
+      A `tool_result` carries text, so the result has to go through `json.dumps`. Turning the odd values into strings keeps the numbers and dates readable for Claude.
+    related_item: sql_tools
+
+  - id: stage2_05
+    difficulty: hard
+    type: multiple_choice
+    prompt: "The first reply holds two tool_use blocks. How do you send the results back?"
+    options:
+      a: "Two user messages, one tool_result each"
+      b: "One user message with two tool_result blocks, each with the tool_use_id of the block it answers"
+      c: "One assistant message with both results as text"
+      d: "Run only the first tool and ignore the second"
+    answer: b
+    explanation: |
+      After the assistant message (the first reply, unchanged), send one `user` message with one `tool_result` per `tool_use` block. `tool_use_id` ties each result to its call.
+    related_item: tool_round_trip

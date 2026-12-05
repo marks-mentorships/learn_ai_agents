@@ -4,7 +4,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 PATH_KEYS = ("file", "lesson", "exercise", "original", "hints", "quiz")
-EXPECTATIONS = {"non_empty", "startswith", "keys", "equals"}
+EXPECTATIONS = {"non_empty", "startswith", "keys", "equals", "contains"}
 
 
 def _items():
@@ -14,6 +14,12 @@ def _items():
 
 def _exercises():
     return [item for item in _items() if item["type"] == "exercise"]
+
+
+def test_item_ids_are_unique():
+    ids = [item["id"] for item in _items()]
+    duplicates = sorted({i for i in ids if ids.count(i) > 1})
+    assert not duplicates, f"duplicate item ids: {duplicates}"
 
 
 def test_every_path_in_the_curriculum_exists():
@@ -106,7 +112,7 @@ def test_a_quiz_shared_by_several_items_is_loaded_once():
     from quiz.loader import load_topics_for_items
 
     with_quiz = [it for it in CURRICULUM if it.quiz_path]
-    assert len(with_quiz) == 10
+    assert len(with_quiz) == 15
     topics = load_topics_for_items(with_quiz)
-    assert len(topics) == 2
-    assert [len(t.questions) for t in topics] == [5, 5]
+    assert len(topics) == 3
+    assert [len(t.questions) for t in topics] == [5, 5, 5]

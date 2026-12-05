@@ -1,4 +1,4 @@
-"""Each Stage 1 fixed test passes on the reference solution and fails on the scaffold.
+"""Each fixed test passes on the reference solution and fails on the scaffold.
 
 The fixed test imports the module named by EXERCISE_MODULE, falling back to the
 learner's exercise file, so the same test file checks both.
@@ -12,16 +12,24 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-EXERCISES = ["first_call", "system_prompt", "structured_output"]
+EXERCISES = [
+    ("stage1", "first_call"),
+    ("stage1", "system_prompt"),
+    ("stage1", "structured_output"),
+    ("stage2", "sql_tools"),
+    ("stage2", "tool_specs"),
+    ("stage2", "tool_round_trip"),
+]
+IDS = [f"{stage}/{exercise_id}" for stage, exercise_id in EXERCISES]
 
 
-def _run_fixed(exercise_id: str, module: str | None, extra_path: Path | None = None, select: str | None = None) -> subprocess.CompletedProcess:
+def _run_fixed(stage: str, exercise_id: str, module: str | None, extra_path: Path | None = None, select: str | None = None) -> subprocess.CompletedProcess:
     env = {k: v for k, v in os.environ.items() if k not in ("EXERCISE_MODULE", "ANTHROPIC_API_KEY")}
     env["PYTHONPATH"] = os.pathsep.join(str(p) for p in (ROOT, extra_path) if p)
     if module:
         env["EXERCISE_MODULE"] = module
     return subprocess.run(
-        [sys.executable, "-m", "pytest", f"tests/stage1/test_{exercise_id}.py", "-v", "--no-header", "-p", "no:cacheprovider"]
+        [sys.executable, "-m", "pytest", f"tests/{stage}/test_{exercise_id}.py", "-v", "--no-header", "-p", "no:cacheprovider"]
         + (["-k", select] if select else []),
         capture_output=True,
         text=True,
@@ -30,9 +38,9 @@ def _run_fixed(exercise_id: str, module: str | None, extra_path: Path | None = N
     )
 
 
-@pytest.mark.parametrize("exercise_id", EXERCISES)
-def test_fixed_test_passes_on_the_solution(exercise_id):
-    result = _run_fixed(exercise_id, f"tests.engine.solutions.stage1.{exercise_id}")
+@pytest.mark.parametrize("stage, exercise_id", EXERCISES, ids=IDS)
+def test_fixed_test_passes_on_the_solution(stage, exercise_id):
+    result = _run_fixed(stage, exercise_id, f"tests.engine.solutions.{stage}.{exercise_id}")
     output = result.stdout + result.stderr
     assert result.returncode == 0, output
     assert " PASSED" in output and " FAILED" not in output, output
@@ -47,14 +55,14 @@ def test_fixed_test_passes_on_the_solution(exercise_id):
 ])
 def test_system_prompt_rules_accept_reasonable_wording(tmp_path, system, should_pass):
     (tmp_path / "learner_prompt.py").write_text(f"SYSTEM = {system!r}\n")
-    result = _run_fixed("system_prompt", "learner_prompt", tmp_path, "test_system_prompt_sets_the_rules")
+    result = _run_fixed("stage1", "system_prompt", "learner_prompt", tmp_path, "test_system_prompt_sets_the_rules")
     output = result.stdout + result.stderr
     assert (result.returncode == 0) is should_pass, output
 
 
-@pytest.mark.parametrize("exercise_id", EXERCISES)
-def test_fixed_test_fails_on_the_scaffold(exercise_id):
-    result = _run_fixed(exercise_id, None)
+@pytest.mark.parametrize("stage, exercise_id", EXERCISES, ids=IDS)
+def test_fixed_test_fails_on_the_scaffold(stage, exercise_id):
+    result = _run_fixed(stage, exercise_id, None)
     output = result.stdout + result.stderr
     assert result.returncode == 1, output
     assert " FAILED" in output, output

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>The tool use cycle</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>The tool use cycle</h1>
+<blockquote>
+<p><strong>Before you start.</strong> Like the rest of this stage, this lesson needs <code>LEARN_SNOWFLAKE.RAW.RAW_ORDERS</code> from Stage 3 of the Snowflake course (or <code>uv run snowflake-learn catch-up 3</code>, run from the <code>snowflake</code> folder) and the <code>[learn]</code> connection.</p>
+</blockquote>
+<p>In the last lesson Claude picked a tool and you stopped there. An agent goes one step further: it runs the tool, hands the result back, and lets Claude answer with real data. That is one round trip, and every agent is built from them.</p>
+<h2>Four steps</h2>
+<ol>
+<li><strong>You call Claude</strong> with the question and <code>tools</code>. Leave <code>tool_choice</code> out: the default, <code>auto</code>, lets Claude decide whether it needs a tool.</li>
+<li><strong>Claude asks.</strong> The reply has <code>stop_reason == "tool_use"</code> and one or more <code>tool_use</code> blocks. Each has an <code>id</code>, a <code>name</code> and an <code>input</code>.</li>
+<li><strong>You run each tool</strong> in your own code and wrap each result in a <code>tool_result</code> block.</li>
+<li><strong>You call Claude again</strong> with the whole conversation so far. Claude reads the results and answers in text.</li>
+</ol>
+<p>Claude never touches Snowflake. It only writes <code>{"sql": "SELECT COUNT(*) ..."}</code>. Your code decides whether to run it, which is why Stage 4 can add guardrails in one place.</p>
+<h2>Step 1: the first call</h2>
+<pre><code class="language-python">SYSTEM = (
+    &quot;You are a Snowflake analyst. Answer questions about data in Snowflake by calling the tools. &quot;
+    &quot;Always use fully qualified table names: LEARN_SNOWFLAKE.RAW.&lt;TABLE&gt;, such as LEARN_SNOWFLAKE.RAW.RAW_ORDERS. &quot;
+    &quot;If the question names a table and needs no column names, query it with run_sql straight away. &quot;
+    &quot;Answer in one short sentence that includes the numbers you found.&quot;
+)
+
+model = os.environ.get(&quot;AGENT_MODEL&quot;, &quot;claude-haiku-5-5&quot;)
+messages = [{&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: &quot;How many rows are in LEARN_SNOWFLAKE.RAW.RAW_ORDERS?&quot;}]
+reply = client.messages.create(model=model, max_tokens=512, system=SYSTEM, tools=TOOLS, messages=messages)
+</code></pre>
+<p>The system prompt does two jobs. It repeats the rule about fully qualified names, so the SQL runs on a connection with no current schema. And it tells Claude to query straight away when it can, because this exercise allows one round trip only.</p>
+<h2>Steps 2 and 3: run the tools</h2>
+<pre><code class="language-python">if reply.stop_reason != &quot;tool_use&quot;:
+    return &quot;&quot;.join(b.text for b in reply.content if b.type == &quot;text&quot;).strip()
+
+results = []
+for block in reply.content:
+    if block.type != &quot;tool_use&quot;:
+        continue
+    if block.name == &quot;run_sql&quot;:
+        result = run_sql(conn, block.input[&quot;sql&quot;])
+    else:
+        result = describe_table(conn, block.input[&quot;table&quot;])
+    results.append({&quot;type&quot;: &quot;tool_result&quot;, &quot;tool_use_id&quot;: block.id, &quot;content&quot;: json.dumps(result)})
+</code></pre>
+<p>If Claude answered without a tool, there is nothing to run: return the text.</p>
+<p>Otherwise loop over every block. A reply can hold a text block (&ldquo;I will count the rows&rdquo;) and several <code>tool_use</code> blocks at once, so check <code>block.type</code> and run each tool, not only the first. Each <code>tool_result</code> needs:</p>
+<ul>
+<li><code>tool_use_id</code>: the <code>id</code> of the <code>tool_use</code> block it answers. This is how Claude matches results to calls.</li>
+<li><code>content</code>: the result as text. <code>json.dumps(result)</code> turns <code>{"columns": ["N"], "rows": [[99]]}</code> into a string. This is why the tools return JSON-friendly values.</li>
+</ul>
+<h2>Step 4: send the results back</h2>
+<pre><code class="language-python">messages = messages + [
+    {&quot;role&quot;: &quot;assistant&quot;, &quot;content&quot;: reply.content},
+    {&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: results},
+]
+final = client.messages.create(model=model, max_tokens=512, system=SYSTEM, tools=TOOLS, messages=messages)
+return &quot;&quot;.join(b.text for b in final.content if b.type == &quot;text&quot;).strip()
+# &quot;There are 99 rows in LEARN_SNOWFLAKE.RAW.RAW_ORDERS.&quot;
+</code></pre>
+<p>The second call sends three messages, in this order:</p>
+<table>
+<thead>
+<tr>
+<th>Role</th>
+<th>Content</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>user</code></td>
+<td>The question</td>
+</tr>
+<tr>
+<td><code>assistant</code></td>
+<td>The first reply&rsquo;s <code>content</code>, unchanged, <code>tool_use</code> blocks included</td>
+</tr>
+<tr>
+<td><code>user</code></td>
+<td>One <code>tool_result</code> block per <code>tool_use</code> block, all in this one message</td>
+</tr>
+</tbody>
+</table>
+<p>The API is strict about this shape (<a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls">handling tool calls</a>). The results must come straight after the assistant message that asked for them, with nothing in between. Every <code>tool_use</code> block needs its <code>tool_result</code>, even when the tool failed. In the user message, the <code>tool_result</code> blocks come first; any text you add goes after them.</p>
+<p>Send the same <code>tools</code> and <code>system</code> on the second call. Claude may want to call another tool after seeing the results. In this exercise you stop after one round trip anyway and return whatever text came back. Stage 3 turns the round trip into a loop that keeps going until Claude is done.</p>
+<h2>What the check costs</h2>
+<p>One round trip is two calls, and both resend the tool definitions. Say each call sends about 1,000 input tokens and gets 150 output tokens back. At the Claude Haiku 5.5 prices in the course README ($0.10 per million input tokens, $0.50 per million output tokens), two calls cost 2,000 x $0.10 / 1,000,000 = $0.0002 for input plus 300 x $0.50 / 1,000,000 = $0.00015 for output. That is about $0.00035 per live check, or close to 3,000 checks for one dollar. The <code>COUNT(*)</code> on Snowflake comes from your trial credits.</p>
+<h2>Common pitfalls</h2>
+<ul>
+<li><strong>Only running the first <code>tool_use</code> block.</strong> Claude can ask for two tools at once. Every <code>tool_use</code> needs a <code>tool_result</code>, or the second call fails.</li>
+<li><strong>One user message per result.</strong> All results go in one <code>user</code> message, as a list of blocks.</li>
+<li><strong>Forgetting the assistant message.</strong> Without the first reply, the <code>tool_use_id</code> values point at nothing and the API rejects the call.</li>
+<li><strong>Sending a dict as <code>content</code>.</strong> Use <code>json.dumps(result)</code>. A <code>Decimal</code> that slipped through is the usual reason <code>json.dumps</code> fails.</li>
+<li><strong>Forcing a tool here.</strong> With <code>tool_choice={"type": "any"}</code> on the second call, Claude must call a tool again and never answers in text. Leave it out.</li>
+</ul>
+<h2>Walkthrough</h2>
+<ol>
+<li>Open <code>exercises/stage2/tool_round_trip.py</code>. <code>SYSTEM</code>, <code>TOOLS</code>, <code>run_sql</code> and <code>describe_table</code> are ready-made.</li>
+<li>Write <code>answer</code>: the first call, run the tools, the second call, return the text. Press <code>v</code>.</li>
+<li>The live check asks how many rows <code>RAW_ORDERS</code> has and expects <code>99</code> in the answer.</li>
+</ol>
+<link rel="stylesheet" href="../../../assets/ask.css">
+<script src="../../../assets/ask.js"></script>
+</body>
+</html>

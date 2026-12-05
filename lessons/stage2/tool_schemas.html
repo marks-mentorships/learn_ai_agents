@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Tools Claude can call</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Tools Claude can call</h1>
+<blockquote>
+<p><strong>Before you start.</strong> This stage queries <code>LEARN_SNOWFLAKE.RAW.RAW_ORDERS</code>, so it needs Stage 3 of the Snowflake course done. If you skipped it or your trial was reset, run <code>uv run snowflake-learn catch-up 3</code> from the <code>snowflake</code> folder. The checker connects with the <code>[learn]</code> connection from the Snowflake course, or the one named in <code>SNOWFLAKE_CONNECTION</code>.</p>
+</blockquote>
+<p>In Stage 1 you used a tool only for its shape: Claude filled in <code>record_question</code> and you kept the input. Now the tools do real work. A tool has two halves:</p>
+<ul>
+<li><strong>A function in your code</strong>, such as <code>run_sql(conn, sql)</code>. It talks to Snowflake.</li>
+<li><strong>A definition Claude reads</strong>: a name, a description and a JSON schema for the input. Claude never sees your code, only this.</li>
+</ul>
+<p>Claude picks a tool and writes its input. Your code runs the function. This lesson builds both halves. The next lesson sends the result back.</p>
+<h2>Two Snowflake tools</h2>
+<p>An analyst agent needs two things: to look at a table&rsquo;s columns, and to run a query. Both are short functions on a DB-API cursor:</p>
+<pre><code class="language-python">def run_sql(conn, sql: str, limit: int = 50) -&gt; dict:
+    cur = conn.cursor()
+    try:
+        cur.execute(sql)
+        columns = [d[0] for d in cur.description]
+        rows = [[_json_value(v) for v in row] for row in cur.fetchmany(limit)]
+    finally:
+        cur.close()
+    return {&quot;columns&quot;: columns, &quot;rows&quot;: rows}
+</code></pre>
+<p>Three choices matter here:</p>
+<ul>
+<li><strong><code>fetchmany(limit)</code>, not <code>fetchall()</code>.</strong> Claude writes the SQL, and it may forget a <code>LIMIT</code>. Fifty rows is plenty to answer a question and keeps the reply small. Every row you send back is input tokens you pay for.</li>
+<li><strong>JSON-friendly values.</strong> The result goes back to Claude as JSON text. Snowflake hands back <code>Decimal</code> for <code>NUMBER</code> columns and <code>date</code> for <code>DATE</code> columns, and <code>json.dumps</code> rejects both. <code>_json_value</code> keeps <code>None</code>, strings, numbers and booleans, and turns anything else into <code>str(value)</code>.</li>
+<li><strong>Close the cursor in <code>finally</code>.</strong> A bad query raises, and the cursor still gets closed.</li>
+</ul>
+<p><code>describe_table</code> runs <code>DESCRIBE TABLE</code>. Snowflake returns one row per column, and the output columns are <code>name</code>, <code>type</code>, <code>kind</code>, <code>null?</code>, <code>default</code> and several more (<a href="https://docs.snowflake.com/en/sql-reference/sql/desc-table">DESCRIBE TABLE</a>). You only need <code>name</code> and <code>type</code>. Find them by name in <code>cur.description</code>, not by position, so a new output column cannot break the tool:</p>
+<pre><code class="language-python">cur.execute(f&quot;DESCRIBE TABLE {table}&quot;)
+names = [d[0].lower() for d in cur.description]
+name_at, type_at = names.index(&quot;name&quot;), names.index(&quot;type&quot;)
+columns = [{&quot;name&quot;: row[name_at], &quot;type&quot;: row[type_at]} for row in cur.fetchall()]
+</code></pre>
+<p>For <code>LEARN_SNOWFLAKE.RAW.RAW_ORDERS</code> it returns:</p>
+<pre><code class="language-python">{&quot;columns&quot;: [
+    {&quot;name&quot;: &quot;ID&quot;, &quot;type&quot;: &quot;NUMBER(38,0)&quot;},
+    {&quot;name&quot;: &quot;USER_ID&quot;, &quot;type&quot;: &quot;NUMBER(38,0)&quot;},
+    {&quot;name&quot;: &quot;ORDER_DATE&quot;, &quot;type&quot;: &quot;DATE&quot;},
+    {&quot;name&quot;: &quot;STATUS&quot;, &quot;type&quot;: &quot;VARCHAR(16777216)&quot;},
+]}
+</code></pre>
+<h2>Describe the tools to Claude</h2>
+<p>The definition looks like <code>RECORD_QUESTION</code> from Stage 1:</p>
+<pre><code class="language-python">TOOLS = [
+    {
+        &quot;name&quot;: &quot;run_sql&quot;,
+        &quot;description&quot;: (
+            &quot;Run one read-only SELECT query on Snowflake and get back the column names and up to 50 rows. &quot;
+            &quot;Use it to answer questions about the data. Always use fully qualified table names, &quot;
+            &quot;such as LEARN_SNOWFLAKE.RAW.RAW_ORDERS.&quot;
+        ),
+        &quot;input_schema&quot;: {
+            &quot;type&quot;: &quot;object&quot;,
+            &quot;properties&quot;: {
+                &quot;sql&quot;: {&quot;type&quot;: &quot;string&quot;, &quot;description&quot;: &quot;One Snowflake SELECT statement with fully qualified table names.&quot;},
+            },
+            &quot;required&quot;: [&quot;sql&quot;],
+        },
+    },
+    # describe_table: one required string, &quot;table&quot;
+]
+</code></pre>
+<p>The description is the most important line. Claude reads it to choose between tools, so write it as advice about <em>when</em> to use the tool, not only what it does. &ldquo;Use it before writing SQL when you do not know the columns&rdquo; steers a question about columns to <code>describe_table</code>. &ldquo;Always use fully qualified table names&rdquo; gets you <code>LEARN_SNOWFLAKE.RAW.RAW_ORDERS</code> instead of a bare <code>RAW_ORDERS</code>, which fails because the <code>[learn]</code> connection sets no current database or schema.</p>
+<h2>Let Claude pick</h2>
+<p><code>tool_choice</code> decides how free Claude is (<a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/implement-tool-use#forcing-tool-use">tool_choice options</a>):</p>
+<table>
+<thead>
+<tr>
+<th><code>tool_choice</code></th>
+<th>What Claude does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>{"type": "auto"}</code></td>
+<td>Decides whether to call a tool at all. The default when you send <code>tools</code>.</td>
+</tr>
+<tr>
+<td><code>{"type": "any"}</code></td>
+<td>Must call one of the tools, but picks which one.</td>
+</tr>
+<tr>
+<td><code>{"type": "tool", "name": "run_sql"}</code></td>
+<td>Must call that one tool. Stage 1 used this.</td>
+</tr>
+<tr>
+<td><code>{"type": "none"}</code></td>
+<td>Must not call a tool.</td>
+</tr>
+</tbody>
+</table>
+<p>To test your descriptions, use <code>any</code>. Claude has to pick a tool, so the only question is which one:</p>
+<pre><code class="language-python">reply = client.messages.create(
+    model=os.environ.get(&quot;AGENT_MODEL&quot;, &quot;claude-haiku-5-5&quot;),
+    max_tokens=512,
+    tools=TOOLS,
+    tool_choice={&quot;type&quot;: &quot;any&quot;},
+    messages=[{&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: &quot;What columns does LEARN_SNOWFLAKE.RAW.RAW_ORDERS have?&quot;}],
+)
+block = next(b for b in reply.content if b.type == &quot;tool_use&quot;)
+block.name   # &quot;describe_table&quot;
+block.input  # {&quot;table&quot;: &quot;LEARN_SNOWFLAKE.RAW.RAW_ORDERS&quot;}
+</code></pre>
+<p>With <code>any</code> or a named tool, the reply starts straight with the <code>tool_use</code> block, with no text before it.</p>
+<h2>What the checks cost</h2>
+<p>The <code>sql_tools</code> live check calls Snowflake only, so it needs no API key and costs no Anthropic credit. It runs one <code>COUNT(*)</code> on the warehouse named in your <code>[learn]</code> connection, paid from your trial credits as in the Snowflake course. The <code>tool_specs</code> live check makes one call, the same price as a Stage 1 check: well under a cent.</p>
+<h2>Common pitfalls</h2>
+<ul>
+<li><strong>A vague description.</strong> &ldquo;Runs SQL&rdquo; and &ldquo;Describes a table&rdquo; give Claude nothing to choose on. Say when to use each one.</li>
+<li><strong><code>fetchall()</code> on Claude&rsquo;s SQL.</strong> One <code>SELECT *</code> on a large table fills the reply. Pass <code>limit</code> to <code>fetchmany</code>.</li>
+<li><strong>Returning raw Snowflake values.</strong> A <code>Decimal</code> breaks <code>json.dumps</code> in the next lesson. Convert in the tool, where you know the data.</li>
+<li><strong>Reading <code>row[0]</code> and <code>row[1]</code> from <code>DESCRIBE TABLE</code>.</strong> It works today. Read by column name so it keeps working.</li>
+<li><strong>Bare table names.</strong> With no current database or schema, <code>RAW_ORDERS</code> fails. Ask for <code>LEARN_SNOWFLAKE.RAW.RAW_ORDERS</code> in the descriptions.</li>
+</ul>
+<h2>Walkthrough</h2>
+<ol>
+<li>Open <code>exercises/stage2/sql_tools.py</code>. Write <code>run_sql</code> and <code>describe_table</code>. Press <code>v</code>. The live check runs <code>run_sql</code> on your <code>[learn]</code> connection.</li>
+<li>Open <code>exercises/stage2/tool_specs.py</code>. Finish <code>TOOLS</code>, then write <code>pick_tool</code>. Press <code>v</code>. The live check asks about columns and expects <code>describe_table</code>.</li>
+</ol>
+<link rel="stylesheet" href="../../../assets/ask.css">
+<script src="../../../assets/ask.js"></script>
+</body>
+</html>
