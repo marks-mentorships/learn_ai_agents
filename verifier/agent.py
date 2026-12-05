@@ -31,10 +31,10 @@ import yaml
 
 from . import local
 from .base import BaseVerifier, TestResult, VerifyResult
+from .local import _collection_error, _short
 
 DEFAULT_MODEL = "claude-haiku-5-5"
 LIVE_NAME = "live call"
-MAX_MESSAGE = 200
 
 
 @contextlib.contextmanager
@@ -62,27 +62,12 @@ def _find_agent_checks(exercise_path: str) -> dict | None:
     return None
 
 
-def _short(text: str) -> str:
-    text = " ".join(str(text).split())
-    return text if len(text) <= MAX_MESSAGE else text[: MAX_MESSAGE - 3] + "..."
-
-
 def _describe_error(error: BaseException) -> str:
     message = f"{type(error).__name__}: {error}"
     key = os.environ.get("ANTHROPIC_API_KEY")
     if key:
         message = message.replace(key, "[key hidden]")
     return _short(message)
-
-
-def _collection_error(output: str) -> str:
-    """Pull the exception out of pytest output when no test could be collected."""
-    lines = output.splitlines()
-    for line in lines:
-        if line.startswith("ERROR ") and " - " in line:
-            return _short(line[len("ERROR "):])
-    errors = [ln[1:].strip() for ln in lines if ln.startswith("E ")]
-    return _short(" ".join(errors[-3:])) if errors else ""
 
 
 def _fold(text: str) -> str:
@@ -177,10 +162,14 @@ class AgentVerifier(BaseVerifier):
 
     def verify(self, exercise_path: str) -> VerifyResult:
         if self._client_factory is None:
-            # Load .env first so an AGENT_MODEL set there wins over the course default.
-            from dotenv import load_dotenv
+            # Re-read .env on every verify so an edit is seen without a restart, and so an
+            # AGENT_MODEL set there wins over the course default. Empty values are skipped:
+            # the `ANTHROPIC_API_KEY=` placeholder must not hide a key exported in the shell.
+            from dotenv import dotenv_values
 
-            load_dotenv(local.ROOT / ".env")
+            for key, value in dotenv_values(local.ROOT / ".env").items():
+                if value:
+                    os.environ[key] = value
         with _default_model_env():
             return self._verify(exercise_path)
 

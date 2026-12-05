@@ -2,6 +2,7 @@
 
 import importlib
 import os
+import re
 
 import pytest
 
@@ -29,9 +30,9 @@ def test_system_prompt_sets_the_rules():
         rule
         for rule, ok in [
             ("mention Snowflake", "snowflake" in text),
-            ('say "reply with SQL only"', "sql only" in text),
-            ("forbid markdown fences", "markdown" in text or "fence" in text),
-            ("forbid any explanation", "explanation" in text),
+            ('say "reply with SQL only"', re.search(r"\bsql only\b|\bonly\b[^.!?\n]*\bsql\b", text) is not None),
+            ("forbid markdown fences", any(w in text for w in ("markdown", "fence", "```", "code block"))),
+            ("forbid any explanation", "explain" in text or "explanation" in text),
         ]
         if not ok
     ]

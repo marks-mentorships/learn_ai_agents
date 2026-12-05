@@ -2,7 +2,7 @@
 
 Two parts. `SYSTEM` is a plain string with the rules. `ask_analyst` is the same call as `ask` in the last exercise, plus `system=SYSTEM`.
 
-The checker looks for four rules in `SYSTEM`: it mentions Snowflake, it says "reply with SQL only", it forbids markdown fences, and it forbids explanation.
+The checker looks for four rules in `SYSTEM`: it mentions Snowflake, it says to reply with SQL only ("SQL only" or "only ... SQL" in one sentence, such as "Reply only with Snowflake SQL"), it forbids markdown fences, and it forbids explanation ("explain" or "explanation").
 
 ## Hint 2
 

@@ -15,13 +15,14 @@ ROOT = Path(__file__).resolve().parents[2]
 EXERCISES = ["first_call", "system_prompt", "structured_output"]
 
 
-def _run_fixed(exercise_id: str, module: str | None) -> subprocess.CompletedProcess:
+def _run_fixed(exercise_id: str, module: str | None, extra_path: Path | None = None, select: str | None = None) -> subprocess.CompletedProcess:
     env = {k: v for k, v in os.environ.items() if k not in ("EXERCISE_MODULE", "ANTHROPIC_API_KEY")}
-    env["PYTHONPATH"] = str(ROOT)
+    env["PYTHONPATH"] = os.pathsep.join(str(p) for p in (ROOT, extra_path) if p)
     if module:
         env["EXERCISE_MODULE"] = module
     return subprocess.run(
-        [sys.executable, "-m", "pytest", f"tests/stage1/test_{exercise_id}.py", "-v", "--no-header", "-p", "no:cacheprovider"],
+        [sys.executable, "-m", "pytest", f"tests/stage1/test_{exercise_id}.py", "-v", "--no-header", "-p", "no:cacheprovider"]
+        + (["-k", select] if select else []),
         capture_output=True,
         text=True,
         cwd=ROOT,
@@ -35,6 +36,20 @@ def test_fixed_test_passes_on_the_solution(exercise_id):
     output = result.stdout + result.stderr
     assert result.returncode == 0, output
     assert " PASSED" in output and " FAILED" not in output, output
+
+
+@pytest.mark.parametrize("system, should_pass", [
+    ("You are a Snowflake analyst. Reply only with Snowflake SQL. Never wrap it in markdown fences. Do not explain.", True),
+    ("You are a Snowflake analyst. Reply with SQL only. No code fences. No explanation.", True),
+    ("You are a Snowflake analyst. Write SQL. Do not explain.", False),
+    ("You are a Snowflake analyst. Reply only with Snowflake SQL. Do not explain.", False),
+    ("You are an analyst. Reply only with SQL. No markdown. Do not explain.", False),
+])
+def test_system_prompt_rules_accept_reasonable_wording(tmp_path, system, should_pass):
+    (tmp_path / "learner_prompt.py").write_text(f"SYSTEM = {system!r}\n")
+    result = _run_fixed("system_prompt", "learner_prompt", tmp_path, "test_system_prompt_sets_the_rules")
+    output = result.stdout + result.stderr
+    assert (result.returncode == 0) is should_pass, output
 
 
 @pytest.mark.parametrize("exercise_id", EXERCISES)

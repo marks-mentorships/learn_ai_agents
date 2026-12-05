@@ -111,7 +111,31 @@ def test_scaffold_fails_fixed_check(tmp_path, monkeypatch):
     result = AgentVerifier(client_factory=lambda: FakeClient()).verify(path)
     assert not result.passed
     assert result.failed_tests
-    assert not by_name(result)["test_say_returns_the_text"].passed
+    failed = by_name(result)["test_say_returns_the_text"]
+    assert not failed.passed
+    assert "NotImplementedError: write say" in failed.message
+
+
+def test_fixed_check_shows_the_assertion_and_pytest_fail_messages(tmp_path, monkeypatch):
+    path = make_course(tmp_path, monkeypatch, fixed_test='''
+        import pytest
+
+
+        def test_asserts():
+            assert 1 == 2, "Write the system prompt in SYSTEM."
+
+
+        def test_calls_fail():
+            pytest.fail("ask_analyst() still raises NotImplementedError.")
+
+
+        def test_passes():
+            assert True
+    ''')
+    tests = by_name(AgentVerifier(client_factory=lambda: FakeClient()).verify(path))
+    assert "Write the system prompt in SYSTEM." in tests["test_asserts"].message
+    assert "ask_analyst() still raises NotImplementedError." in tests["test_calls_fail"].message
+    assert tests["test_passes"].passed and not tests["test_passes"].message
 
 
 def test_syntax_error_in_exercise_is_reported(tmp_path, monkeypatch):
@@ -142,6 +166,36 @@ def test_key_is_loaded_from_the_course_env_file(tmp_path, monkeypatch):
     result = AgentVerifier().verify(path)
     assert result.passed, [(t.name, t.message) for t in result.tests]
     assert os.environ["ANTHROPIC_API_KEY"] == "sk-ant-not-a-real-key"
+
+
+def _offline_course(tmp_path, monkeypatch):
+    path = make_course(tmp_path, monkeypatch, exercise=SOLVED + "\n\ndef offline(client):\n    return 'ok'\n",
+                       live=[{"call": "exercises.stage1.demo:offline", "expect": {"non_empty": True}}])
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "placeholder")
+    monkeypatch.delenv("ANTHROPIC_API_KEY")
+    return path
+
+
+def test_key_added_to_env_after_an_empty_placeholder_is_seen_without_restart(tmp_path, monkeypatch):
+    path = _offline_course(tmp_path, monkeypatch)
+    (tmp_path / ".env").write_text("ANTHROPIC_API_KEY=\n")
+    first = AgentVerifier().verify(path)
+    assert [t.name for t in first.failed_tests] == ["live call"]
+    assert not os.environ.get("ANTHROPIC_API_KEY")
+
+    (tmp_path / ".env").write_text("ANTHROPIC_API_KEY=sk-ant-added-later\n")
+    second = AgentVerifier().verify(path)
+    assert second.passed, [(t.name, t.message) for t in second.tests]
+    assert os.environ["ANTHROPIC_API_KEY"] == "sk-ant-added-later"
+
+
+def test_empty_env_value_does_not_hide_an_exported_key(tmp_path, monkeypatch):
+    path = _offline_course(tmp_path, monkeypatch)
+    (tmp_path / ".env").write_text("ANTHROPIC_API_KEY=\nAGENT_MODEL=\n")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-exported")
+    result = AgentVerifier().verify(path)
+    assert result.passed, [(t.name, t.message) for t in result.tests]
+    assert os.environ["ANTHROPIC_API_KEY"] == "sk-ant-exported"
 
 
 @pytest.mark.parametrize(

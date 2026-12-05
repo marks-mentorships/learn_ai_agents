@@ -1,9 +1,4 @@
-"""Progress state — persisted to a progress.txt file.
-
-The state file location is resolved as follows:
-  1. If /workspace exists (i.e. running inside Docker), use /workspace/.course/progress.txt
-     so progress survives container restarts via a mounted volume.
-  2. Otherwise fall back to the repo root (local dev).
+"""Progress state — persisted to progress.txt in the course folder.
 
 Override the directory by setting the STATE_DIR env var.
 """
@@ -13,14 +8,7 @@ from pathlib import Path
 
 from cli.curriculum import CURRICULUM
 
-_WORKSPACE = Path("/workspace")
-
-if os.environ.get("STATE_DIR"):
-    _STATE_DIR = Path(os.environ["STATE_DIR"])
-elif _WORKSPACE.exists():
-    _STATE_DIR = _WORKSPACE / ".course"
-else:
-    _STATE_DIR = Path(__file__).parent.parent
+_STATE_DIR = Path(os.environ.get("STATE_DIR") or Path(__file__).parent.parent)
 
 STATE_FILE = _STATE_DIR / "progress.txt"
 
