@@ -92,6 +92,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 </tr>
 </tbody>
 </table>
+<p><img alt="In turn 1 Claude queries RAW_ORDER and gets back a tool_result with is_error true, reads the error, lists the tables with SHOW TABLES in turn 2, counts RAW_ORDERS in turn 3 and gets 99, and answers in turn 4 with stop_reason end_turn." src="../../images/stage3/errors_recovery/retry_turns.png" /></p>
 <p>Claude may also guess <code>RAW_ORDERS</code> straight away after the error and finish in three turns. Either way the loop ends on <code>end_turn</code> with 99 in the answer.</p>
 <h2>Retries cost turns</h2>
 <p>Claude may call a failing tool again with a new <code>tool_use</code> block, and again. The docs say to limit how many retries your loop allows. You already do: <code>max_turns</code> caps every call, retries included. If a run ends with <code>stop: "max_turns"</code> after a string of errors, the answer is not finished and the caller should know.</p>
@@ -105,6 +106,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 <li><strong>Hiding the error from yourself.</strong> The error goes to Claude, and it stays in <code>messages</code>. When a run goes wrong, print the conversation and read the error results.</li>
 </ul>
 <h2>Walkthrough</h2>
+<p><img alt="run_tool turns three tool_use blocks into tool_result blocks: a working run_sql call returns the rows as JSON, a wrong input key returns KeyError 'sql' with is_error true, and the unknown tool list_tables returns a message listing run_sql and describe_table with is_error true." src="../../images/stage3/tool_errors/run_tool_paths.png" /></p>
 <ol>
 <li>Open <code>exercises/stage3/tool_errors.py</code>. <code>SYSTEM</code>, <code>TOOLS</code>, <code>run_sql</code> and <code>describe_table</code> are ready-made.</li>
 <li>Write <code>run_tool</code>, then <code>run_agent</code> using it. Press <code>v</code>.</li>

@@ -67,6 +67,8 @@ A result marked as an error is only half of it. The system prompt says what to d
 | 3 | `SELECT COUNT(*) FROM LEARN_SNOWFLAKE.RAW.RAW_ORDERS` | 99 |
 | 4 | "RAW_ORDER does not exist; RAW_ORDERS has 99 rows." | (`end_turn`) |
 
+![In turn 1 Claude queries RAW_ORDER and gets back a tool_result with is_error true, reads the error, lists the tables with SHOW TABLES in turn 2, counts RAW_ORDERS in turn 3 and gets 99, and answers in turn 4 with stop_reason end_turn.](../../images/stage3/errors_recovery/retry_turns.png)
+
 Claude may also guess `RAW_ORDERS` straight away after the error and finish in three turns. Either way the loop ends on `end_turn` with 99 in the answer.
 
 ## Retries cost turns
@@ -85,6 +87,8 @@ The live check takes 3 to 5 calls. The `SHOW TABLES` result is wide (one row per
 - **Hiding the error from yourself.** The error goes to Claude, and it stays in `messages`. When a run goes wrong, print the conversation and read the error results.
 
 ## Walkthrough
+
+![run_tool turns three tool_use blocks into tool_result blocks: a working run_sql call returns the rows as JSON, a wrong input key returns KeyError 'sql' with is_error true, and the unknown tool list_tables returns a message listing run_sql and describe_table with is_error true.](../../images/stage3/tool_errors/run_tool_paths.png)
 
 1. Open `exercises/stage3/tool_errors.py`. `SYSTEM`, `TOOLS`, `run_sql` and `describe_table` are ready-made.
 2. Write `run_tool`, then `run_agent` using it. Press `v`.

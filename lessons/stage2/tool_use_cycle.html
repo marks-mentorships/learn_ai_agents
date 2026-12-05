@@ -91,6 +91,7 @@ return &quot;&quot;.join(b.text for b in final.content if b.type == &quot;text&q
 </tr>
 </tbody>
 </table>
+<p><img alt="The assistant reply holds a tool_use block with id toolu_01A, the next user message holds a tool_result with the same tool_use_id and the rows [[99]], and Claude then answers that there are 99 rows with stop_reason end_turn." src="../../images/stage2/tool_use_cycle/message_cycle.png" /></p>
 <p>The API is strict about this shape (<a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls">handling tool calls</a>). The results must come straight after the assistant message that asked for them, with nothing in between. Every <code>tool_use</code> block needs its <code>tool_result</code>, even when the tool failed. In the user message, the <code>tool_result</code> blocks come first; any text you add goes after them.</p>
 <p>Send the same <code>tools</code> and <code>system</code> on the second call. Claude may want to call another tool after seeing the results. In this exercise you stop after one round trip anyway and return whatever text came back. Stage 3 turns the round trip into a loop that keeps going until Claude is done.</p>
 <h2>What the check costs</h2>
@@ -104,6 +105,7 @@ return &quot;&quot;.join(b.text for b in final.content if b.type == &quot;text&q
 <li><strong>Forcing a tool here.</strong> With <code>tool_choice={"type": "any"}</code> on the second call, Claude must call a tool again and never answers in text. Leave it out.</li>
 </ul>
 <h2>Walkthrough</h2>
+<p><img alt="In answer, call 1 asks for a tool, your code runs run_sql on Snowflake and gets the rows [[99]], call 2 sends the question, the first reply and the results back, and Claude answers with 99, with no third call; if call 1 has no tool_use you return its text." src="../../images/stage2/tool_round_trip/two_calls.png" /></p>
 <ol>
 <li>Open <code>exercises/stage2/tool_round_trip.py</code>. <code>SYSTEM</code>, <code>TOOLS</code>, <code>run_sql</code> and <code>describe_table</code> are ready-made.</li>
 <li>Write <code>answer</code>: the first call, run the tools, the second call, return the text. Press <code>v</code>.</li>

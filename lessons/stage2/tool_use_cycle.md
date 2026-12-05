@@ -77,6 +77,8 @@ The second call sends three messages, in this order:
 | `assistant` | The first reply's `content`, unchanged, `tool_use` blocks included |
 | `user` | One `tool_result` block per `tool_use` block, all in this one message |
 
+![The assistant reply holds a tool_use block with id toolu_01A, the next user message holds a tool_result with the same tool_use_id and the rows [[99]], and Claude then answers that there are 99 rows with stop_reason end_turn.](../../images/stage2/tool_use_cycle/message_cycle.png)
+
 The API is strict about this shape ([handling tool calls](https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls)). The results must come straight after the assistant message that asked for them, with nothing in between. Every `tool_use` block needs its `tool_result`, even when the tool failed. In the user message, the `tool_result` blocks come first; any text you add goes after them.
 
 Send the same `tools` and `system` on the second call. Claude may want to call another tool after seeing the results. In this exercise you stop after one round trip anyway and return whatever text came back. Stage 3 turns the round trip into a loop that keeps going until Claude is done.
@@ -94,6 +96,8 @@ One round trip is two calls, and both resend the tool definitions. Say each call
 - **Forcing a tool here.** With `tool_choice={"type": "any"}` on the second call, Claude must call a tool again and never answers in text. Leave it out.
 
 ## Walkthrough
+
+![In answer, call 1 asks for a tool, your code runs run_sql on Snowflake and gets the rows [[99]], call 2 sends the question, the first reply and the results back, and Claude answers with 99, with no third call; if call 1 has no tool_use you return its text.](../../images/stage2/tool_round_trip/two_calls.png)
 
 1. Open `exercises/stage2/tool_round_trip.py`. `SYSTEM`, `TOOLS`, `run_sql` and `describe_table` are ready-made.
 2. Write `answer`: the first call, run the tools, the second call, return the text. Press `v`.

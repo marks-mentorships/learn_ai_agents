@@ -9,6 +9,8 @@ In Stage 1 you used a tool only for its shape: Claude filled in `record_question
 
 Claude picks a tool and writes its input. Your code runs the function. This lesson builds both halves. The next lesson sends the result back.
 
+![Your code holds run_sql and describe_table, which Claude never sees, while Claude reads only the definition with its name, description and input_schema, picks describe_table in a tool_use block, and your code runs it.](../../images/stage2/tool_schemas/two_halves.png)
+
 ## Two Snowflake tools
 
 An analyst agent needs two things: to look at a table's columns, and to run a query. Both are short functions on a DB-API cursor:

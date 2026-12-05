@@ -57,6 +57,8 @@ Thinking tokens also count toward `max_tokens`, which is why this stage uses 102
 | `refusal`, `stop_sequence` | Claude declined, or hit one of your stop sequences | Return the reason as `stop` |
 | (none) | `max_turns` calls went by and Claude still wanted a tool | Return, `stop: "max_turns"` |
 
+![After each call the loop reads stop_reason: tool_use runs every tool and goes round for the next turn, while end_turn, max_tokens and reaching max_turns each return with that stop value.](../../images/stage3/agent_loop_lesson/stop_reasons.png)
+
 Only `tool_use` keeps going. That one rule handles every other case: whatever the reason, the loop returns it, and the caller decides what to do with an answer that ended early.
 
 Two of these need care:

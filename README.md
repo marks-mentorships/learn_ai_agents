@@ -6,6 +6,12 @@ An interactive, rustlings-style CLI for working with AI agents on data. You read
 
 Take the Snowflake course first. Stage 0 of that course sets up a Snowflake trial account and a connection named `learn`. This course reuses both later on, and the Cortex Code lesson uses the same connection.
 
+Stages 2 and 3 also need Stage 3 of the Snowflake course: the tables `RAW_CUSTOMERS`, `RAW_ORDERS` and `RAW_PAYMENTS` loaded in `LEARN_SNOWFLAKE.RAW`. If you skipped it or your trial was reset, run this from the `snowflake` folder to get there:
+
+```bash
+uv run snowflake-learn catch-up 3
+```
+
 You should already be comfortable with:
 
 - **Python.** Functions, dicts and lists. The course teaches the Anthropic SDK, not Python basics.
@@ -20,6 +26,7 @@ You also need an Anthropic API key from the [Claude Console](https://platform.cl
 - Python 3.11 or later
 - An Anthropic API key
 - The Snowflake course's trial account and `learn` connection
+- For Stages 2 and 3: the Snowflake course's Stage 3 tables in `LEARN_SNOWFLAKE.RAW`
 - [VSCode](https://code.visualstudio.com/) (recommended editor)
 
 ## Setup
@@ -117,10 +124,34 @@ From Stage 1 on, each exercise is a Python file, such as `exercises/stage1/first
 
 If the fixed check fails, no API call is made. Fix the failure and press `v` again. Press `n` once every check passes.
 
+From Stage 2 on, the live check of an exercise can make more than one call, and some also query Snowflake:
+
+| Exercise | Live check |
+| --- | --- |
+| `sql_tools` | Snowflake only: one `COUNT(*)` on `RAW_ORDERS`, no Anthropic call |
+| `tool_specs` | One Anthropic call, no Snowflake |
+| `tool_round_trip` | Two Anthropic calls and one Snowflake query |
+| `agent_loop` | A loop of usually 3 to 5 Anthropic calls, each running Claude's queries on Snowflake |
+| `stop_conditions` | No live check |
+| `tool_errors` | A loop of usually 3 to 5 Anthropic calls, with Snowflake queries |
+
+The checks that touch Snowflake connect with the `[learn]` connection from the Snowflake course, or the one named in `SNOWFLAKE_CONNECTION`, and run on the warehouse in that connection. Those queries use warehouse credits from your Snowflake trial, as in the Snowflake course.
+
+## Stages
+
+| Stage | Topic | You build |
+| --- | --- | --- |
+| 0 | Working with agents | Nothing yet: lessons on agents, context, tools and MCP, safety and Cortex Code |
+| 1 | Your first Claude calls | A first call, a system prompt for SQL and structured output with a forced tool |
+| 2 | Tools | `run_sql` and `describe_table` on Snowflake, their tool definitions, one tool round trip |
+| 3 | The agent loop | A loop that runs until `end_turn`, stop reasons and `max_turns`, tool errors returned as results |
+
 ## Cost
 
-The live checks are the only part of the course that costs money, and they are paid from your Anthropic account. Each `v` that gets past the fixed check makes one call to `claude-haiku-5-5`.
+The live checks are the only part of the course that costs money, and they are paid from your Anthropic account. In Stage 1, each `v` that gets past the fixed check makes one call to `claude-haiku-5-5`.
 
 Claude Haiku 5.5 costs $0.10 per million input tokens and $0.50 per million output tokens for prompts up to 100,000 tokens ([Anthropic pricing](https://platform.claude.com/docs/en/about-claude/pricing)). One check sends a few hundred tokens and gets a few hundred back. At 500 tokens each way, that is $0.00005 for input plus $0.00025 for output: about $0.0003 per check. That is well under a cent, or roughly 3,000 checks for one dollar.
+
+A loop check in Stage 3 makes a few calls, and each call resends the whole conversation, so it uses a few thousand tokens. Say 4 calls with 6,000 input tokens between them and 1,200 output tokens (thinking included). That is 6,000 x $0.10 / 1,000,000 = $0.0006 for input plus 1,200 x $0.50 / 1,000,000 = $0.0006 for output: about $0.0012 per check, or roughly 800 checks for one dollar. The `tool_errors` check resends a wide `SHOW TABLES` result, so allow up to 10,000 input and 1,500 output tokens: $0.001 plus $0.00075, under $0.002. The Snowflake queries in Stages 2 and 3 come from your trial credits, not your Anthropic account.
 
 A failing fixed check costs nothing, because no call is made. If you change `AGENT_MODEL` to a larger model, each check costs more.
