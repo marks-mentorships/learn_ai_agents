@@ -5,11 +5,11 @@ questions:
     type: multiple_choice
     prompt: "In the agent loop, which stop_reason means run the tools and call Claude again?"
     options:
-      a: "end_turn"
-      b: "tool_use"
+      a: "tool_use"
+      b: "end_turn"
       c: "max_tokens"
       d: "stop_sequence"
-    answer: b
+    answer: a
     explanation: |
       Only `tool_use` keeps the loop going. `end_turn` means Claude is done, and any other stop reason ends the loop too, so you return it as `stop`.
     related_item: agent_loop
@@ -34,10 +34,10 @@ questions:
     prompt: "A reply comes back with stop_reason max_tokens and ends in a tool_use block. What should the loop do?"
     options:
       a: "Run the tool and continue"
-      b: "Stop with stop max_tokens and run nothing: the tool input may be cut off"
-      c: "Drop the tool_use block and call Claude again with the same messages"
+      b: "Drop the tool_use block and call Claude again with the same messages"
+      c: "Stop with stop max_tokens and run nothing: the tool input may be cut off"
       d: "Raise an exception"
-    answer: b
+    answer: c
     explanation: |
       Only `tool_use` means the tool calls are complete. A reply cut off by `max_tokens` can hold a half-written input, so the loop stops and says why. Raising `max_tokens` is the usual fix.
     related_item: stop_conditions
@@ -49,9 +49,9 @@ questions:
     options:
       a: "Nothing: the loop stops and the error is shown to the user"
       b: "A text message saying the tool failed"
-      c: "A tool_result block with the same tool_use_id, the error type and message as content, and is_error true"
-      d: "The same tool_use block again"
-    answer: c
+      c: "The same tool_use block again"
+      d: "A tool_result block with the same tool_use_id, the error type and message as content, and is_error true"
+    answer: d
     explanation: |
       Every `tool_use` needs a `tool_result`, even when the tool failed. With `is_error` set and a message such as `ProgrammingError: ... does not exist`, Claude can read what went wrong and try another table.
     related_item: tool_errors
@@ -61,11 +61,11 @@ questions:
     type: multiple_choice
     prompt: "Why does the loop have max_turns at all?"
     options:
-      a: "The API allows at most 8 calls per conversation"
-      b: "So a model that keeps asking for tools, or keeps retrying a failing one, cannot run up calls and cost without end"
+      a: "So a model that keeps asking for tools, or keeps retrying a failing one, cannot run up calls and cost without end"
+      b: "The API allows at most 8 calls per conversation"
       c: "Thinking only works for 8 turns"
       d: "Snowflake closes the connection after 8 queries"
-    answer: b
+    answer: a
     explanation: |
       Each turn is a paid call that resends the whole conversation. A turn limit caps the cost of a loop that never reaches `end_turn`, and `stop: max_turns` tells the caller the answer may be unfinished.
     related_item: errors_recovery

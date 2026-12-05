@@ -15,7 +15,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 <blockquote>
 <p><strong>Before you start.</strong> This lesson queries <code>LEARN_SNOWFLAKE.RAW</code> from Stage 3 of the Snowflake course (or <code>uv run snowflake-learn catch-up 3</code>, run from the <code>snowflake</code> folder) over the <code>[learn]</code> connection.</p>
 </blockquote>
-<p>Claude writes SQL, and some of it will be wrong. It guesses a table name, misspells a column, or leaves out an input. In your <code>agent_loop</code> solution any of these raises inside <code>run_sql</code>, the exception climbs out of the loop, and the whole run dies. The user gets a traceback instead of an answer.</p>
+<p>Claude writes SQL, and some of it will be wrong. It guesses a table name, misspells a column, or leaves out an input. In your <code>agent_loop</code> solution any of these raises inside the tool call, the exception climbs out of the loop, and the whole run dies. The user gets a traceback instead of an answer.</p>
 <p>An agent should treat a failed tool like a person treats a failed query: read the error, fix the query, try again. For that, Claude has to see the error.</p>
 <h2>An error is a result</h2>
 <p>When a tool fails, send a <code>tool_result</code> anyway, with <code>is_error</code> set (<a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls#handling-errors-with-is_error">handling errors with is_error</a>):</p>

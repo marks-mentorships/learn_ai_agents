@@ -2,7 +2,7 @@
 
 > **Before you start.** This lesson queries `LEARN_SNOWFLAKE.RAW` from Stage 3 of the Snowflake course (or `uv run snowflake-learn catch-up 3`, run from the `snowflake` folder) over the `[learn]` connection.
 
-Claude writes SQL, and some of it will be wrong. It guesses a table name, misspells a column, or leaves out an input. In your `agent_loop` solution any of these raises inside `run_sql`, the exception climbs out of the loop, and the whole run dies. The user gets a traceback instead of an answer.
+Claude writes SQL, and some of it will be wrong. It guesses a table name, misspells a column, or leaves out an input. In your `agent_loop` solution any of these raises inside the tool call, the exception climbs out of the loop, and the whole run dies. The user gets a traceback instead of an answer.
 
 An agent should treat a failed tool like a person treats a failed query: read the error, fix the query, try again. For that, Claude has to see the error.
 

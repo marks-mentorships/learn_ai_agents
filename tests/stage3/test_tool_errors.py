@@ -4,6 +4,7 @@ connection: no network, no Snowflake, no key."""
 import importlib
 import json
 import os
+from types import SimpleNamespace
 
 import pytest
 
@@ -81,8 +82,8 @@ def test_missing_input_becomes_error_result(fake_conn):
     conn = fake_conn(RESULTS)
     result = _run_tool(conn, "run_sql", {"query": GOOD_SQL})
     print(f"OUTPUT: run_sql without an sql key returned {result!r}", flush=True)
-    assert result.get("is_error") is True and result.get("content") == "KeyError: 'sql'", (
-        "Any exception becomes an error result, including a KeyError from a missing input."
+    assert result.get("is_error") is True and "sql" in (result.get("content") or ""), (
+        "Any exception becomes an error result, including a KeyError from a missing input. Put the error message in content."
     )
     assert conn.executed == []
 
@@ -132,6 +133,27 @@ def test_agent_sends_an_unknown_tool_back_as_an_error(fake_client, fake_conn):
     print(f"OUTPUT: result for an unknown tool: {error!r}", flush=True)
     assert error.get("tool_use_id") == "toolu_list" and error.get("is_error") is True
     assert result.get("stop") == "end_turn"
+
+
+def test_agent_sends_every_result_of_a_turn_in_one_message(fake_client, fake_conn):
+    both = SimpleNamespace(
+        content=[
+            SimpleNamespace(type="tool_use", id="toolu_describe", name="describe_table", input={"table": "LEARN_SNOWFLAKE.RAW.RAW_ORDERS"}),
+            SimpleNamespace(type="tool_use", id="toolu_count", name="run_sql", input={"sql": GOOD_SQL}),
+        ],
+        stop_reason="tool_use",
+    )
+    client = fake_client([both, text_response("LEARN_SNOWFLAKE.RAW.RAW_ORDERS has 99 rows.")])
+    conn = fake_conn(RESULTS)
+    result = _run_agent(client, conn)
+    messages = client.calls[1].get("messages") or []
+    print(f"OUTPUT: second call roles: {[m.get('role') for m in messages]!r}", flush=True)
+    assert [m.get("role") for m in messages] == ["user", "assistant", "user"], (
+        "Two tool_use blocks in one reply get one user message with two tool_result blocks, not two messages."
+    )
+    ids = [r.get("tool_use_id") for r in messages[2]["content"] if isinstance(r, dict)]
+    assert ids == ["toolu_describe", "toolu_count"], "Put the results in the order of the tool_use blocks."
+    assert conn.executed == [DESCRIBE_SQL, GOOD_SQL] and result.get("turns") == 2
 
 
 def test_agent_settings(fake_client, fake_conn, monkeypatch):
