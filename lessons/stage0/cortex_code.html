@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Cortex Code in Snowflake</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Cortex Code in Snowflake</h1>
+<p>Cortex Code is Snowflake&rsquo;s own coding agent. Snowflake&rsquo;s docs now call it <strong>CoCo</strong>. It works inside your Snowflake account and knows about roles, privileges, schemas and SQL.</p>
+<p>It follows the same loop as every agent in this stage. It reads your request, makes a plan, runs the steps and keeps the context of the session.</p>
+<h2>Where you use it</h2>
+<table>
+<thead>
+<tr>
+<th>Place</th>
+<th>What it is good for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Snowsight side panel</td>
+<td>Ask a question next to the page you are on. In a workspace it sees the open SQL file or notebook.</td>
+</tr>
+<tr>
+<td>CoCo mode in Snowsight</td>
+<td>Longer tasks, such as refactoring a dbt project. Each session runs in Snowflake in its own sandbox.</td>
+</tr>
+<tr>
+<td>CoCo CLI (<code>cortex</code>)</td>
+<td>A terminal agent on your own computer. It can read and write local files, run <code>bash</code> and <code>git</code>, and run SQL.</td>
+</tr>
+<tr>
+<td>CoCo Desktop</td>
+<td>A desktop app for macOS and Windows with the same agent.</td>
+</tr>
+</tbody>
+</table>
+<h2>In Snowsight</h2>
+<p>Open a workspace and select the CoCo icon at the bottom right. Type <code>@</code> to add a table, schema or view as context. For code changes, CoCo shows a diff view with the insertions and deletions. You review the diff and then apply it.</p>
+<p>CoCo runs as your active role. If it gets a permissions error, switch to a role that has the privileges, or ask CoCo to use that role.</p>
+<h2>In the terminal</h2>
+<p>The CLI uses the same <code>~/.snowflake/connections.toml</code> file as the <code>snow</code> command. The <code>learn</code> connection from the Snowflake course works:</p>
+<pre><code class="language-bash">curl -LsS https://ai.snowflake.com/static/cc-scripts/install.sh | sh
+cortex
+</code></pre>
+<p>The first run asks you to pick a connection. Then you type requests in plain English, such as &ldquo;find tables with PII tags&rdquo;. In plan mode it asks you to confirm each action.</p>
+<h2>Same habits as any agent</h2>
+<ul>
+<li><strong>Rules file.</strong> CoCo reads an <code>AGENTS.md</code> file at the root of a workspace or project, like the one in the context lesson.</li>
+<li><strong>MCP.</strong> The CLI can call tools from MCP servers you add.</li>
+<li><strong>Limits.</strong> In Snowsight you can narrow a chat to read-only access. Give it a role that cannot write production.</li>
+<li><strong>Check the output.</strong> Read the diff and reconcile the numbers, the same as with any other agent.</li>
+</ul>
+<h2>Access and cost</h2>
+<ul>
+<li>A role needs the <code>SNOWFLAKE.CORTEX_USER</code> or <code>SNOWFLAKE.CORTEX_AGENT_USER</code> database role. <code>CORTEX_USER</code> is granted to <code>PUBLIC</code> by default.</li>
+<li>On a trial account, AI features stay off until you add a credit card. Adding a card does not end the trial.</li>
+<li>The CLI does not work on a standard trial account. It needs a paid account or the separate CoCo trial.</li>
+<li>CoCo is billed by tokens. Queries it runs on a warehouse are billed as normal compute.</li>
+</ul>
+<p>This course does not grade CoCo. Try it on your own once your account has a card. From Stage 1 on, you build a smaller agent yourself, so you can see every step it takes.</p>
+<link rel="stylesheet" href="../../../assets/ask.css">
+<script src="../../../assets/ask.js"></script>
+</body>
+</html>

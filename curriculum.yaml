@@ -1,38 +1,114 @@
-# curriculum.yaml — Working with AI Agents demo course (lessons only, no checker yet).
+# curriculum.yaml: AI agents course.
+#
+# Stage 0 is lessons only: working with coding agents. From Stage 1 on, the learner
+# builds an agent with the Anthropic Python SDK. Exercises are Python files checked
+# by `verifier: agent`: a fixed pytest file with a fake client, then live calls.
 
 stages:
-  - id: stage_0_basics
-    title: "Stage 0 — Agent Basics"
+  - id: stage_0_orientation
+    title: "Stage 0 — Working with agents"
     items:
       - id: what_is_agent
         title: "What is an AI agent?"
         type: lesson
         file: lessons/stage0/what_is_agent.html
+        quiz: quiz/stage0.yaml
 
       - id: context_rules
         title: "Context, prompts and rules"
         type: lesson
         file: lessons/stage0/context_rules.html
+        quiz: quiz/stage0.yaml
 
       - id: tools_mcp
         title: "Tools and MCP"
         type: lesson
         file: lessons/stage0/tools_mcp.html
+        quiz: quiz/stage0.yaml
 
-  - id: stage_1_data_work
-    title: "Stage 1 — Agents for Data Work"
-    items:
       - id: agent_dbt_snowflake
         title: "Build a dbt model with an agent"
         type: lesson
-        file: lessons/stage1/agent_dbt_snowflake.html
+        file: lessons/stage0/agent_dbt_snowflake.html
+        quiz: quiz/stage0.yaml
 
       - id: verify_output
         title: "Verify what the agent made"
         type: lesson
-        file: lessons/stage1/verify_output.html
+        file: lessons/stage0/verify_output.html
+        quiz: quiz/stage0.yaml
 
       - id: safety
         title: "Safety and good habits"
         type: lesson
-        file: lessons/stage1/safety.html
+        file: lessons/stage0/safety.html
+        quiz: quiz/stage0.yaml
+
+      - id: cortex_code
+        title: "Cortex Code in Snowflake"
+        type: lesson
+        file: lessons/stage0/cortex_code.html
+        quiz: quiz/stage0.yaml
+
+  - id: stage_1_first_calls
+    title: "Stage 1 — Your first Claude calls"
+    items:
+      - id: messages_api
+        title: "The Messages API"
+        type: lesson
+        file: lessons/stage1/messages_api.html
+
+      - id: first_call
+        title: "Your first call"
+        type: exercise
+        lesson:   lessons/stage1/messages_api.html
+        exercise: exercises/stage1/first_call.py
+        original: originals/stage1/first_call.py
+        hints:    hints/stage1/first_call.md
+        quiz:     quiz/stage1.yaml
+        verifier: agent
+        agent_checks:
+          fixed: tests/stage1/test_first_call.py
+          live:
+            - call: "exercises.stage1.first_call:ask"
+              args: ["Name one Snowflake warehouse size."]
+              expect: {non_empty: true}
+
+      - id: system_prompt
+        title: "A system prompt for SQL"
+        type: exercise
+        lesson:   lessons/stage1/messages_api.html
+        exercise: exercises/stage1/system_prompt.py
+        original: originals/stage1/system_prompt.py
+        hints:    hints/stage1/system_prompt.md
+        quiz:     quiz/stage1.yaml
+        verifier: agent
+        agent_checks:
+          fixed: tests/stage1/test_system_prompt.py
+          live:
+            - call: "exercises.stage1.system_prompt:ask_analyst"
+              args: ["Count the rows in RAW_ORDERS."]
+              expect: {startswith: SELECT}
+
+      - id: forced_tool
+        title: "Structured output with a forced tool"
+        type: lesson
+        file: lessons/stage1/structured_output.html
+
+      - id: structured_output
+        title: "Parse a question into fields"
+        type: exercise
+        lesson:   lessons/stage1/structured_output.html
+        exercise: exercises/stage1/structured_output.py
+        original: originals/stage1/structured_output.py
+        hints:    hints/stage1/structured_output.md
+        quiz:     quiz/stage1.yaml
+        verifier: agent
+        agent_checks:
+          fixed: tests/stage1/test_structured_output.py
+          live:
+            - call: "exercises.stage1.structured_output:parse_question"
+              args: ["How many completed orders are in raw_orders?"]
+              expect:
+                keys: [metric, table, filters]
+                equals: {table: RAW_ORDERS}

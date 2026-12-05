@@ -85,8 +85,23 @@ def _collection_error(output: str) -> str:
     return _short(" ".join(errors[-3:])) if errors else ""
 
 
+def _fold(text: str) -> str:
+    return text.strip().casefold()
+
+
+def _same(actual: Any, wanted: Any) -> bool:
+    """Strings compare case-insensitively after strip; anything else compares with ==."""
+    if isinstance(wanted, str):
+        return isinstance(actual, str) and _fold(actual) == _fold(wanted)
+    return actual == wanted
+
+
 def _check_expectation(result: Any, expect: dict) -> tuple[bool, str]:
-    """Return (passed, message). All keys in `expect` must hold."""
+    """Return (passed, message). All keys in `expect` must hold.
+
+    `startswith` and string values in `equals` ignore case and surrounding whitespace,
+    so `SELECT` matches `select`. `keys` and `non_empty` are exact.
+    """
     if not isinstance(expect, dict) or not expect:
         return False, "no expectation given for this live call"
     for key, wanted in expect.items():
@@ -100,7 +115,7 @@ def _check_expectation(result: Any, expect: dict) -> tuple[bool, str]:
             if wanted and not ok:
                 return False, f"expected a non-empty result, got {_short(repr(result))}"
         elif key == "startswith":
-            if not isinstance(result, str) or not result.strip().startswith(str(wanted)):
+            if not isinstance(result, str) or not _fold(result).startswith(_fold(str(wanted))):
                 return False, f"expected text starting with {wanted!r}, got {_short(repr(result))}"
         elif key == "keys":
             if not isinstance(result, dict):
@@ -111,7 +126,7 @@ def _check_expectation(result: Any, expect: dict) -> tuple[bool, str]:
         elif key == "equals":
             if not isinstance(result, dict):
                 return False, f"expected a dict, got {type(result).__name__}"
-            wrong = {k: result.get(k, "<missing>") for k, v in wanted.items() if k not in result or result[k] != v}
+            wrong = {k: result.get(k, "<missing>") for k, v in wanted.items() if k not in result or not _same(result[k], v)}
             if wrong:
                 return False, f"expected {_short(repr(wanted))}, got {_short(repr(wrong))} for the differing keys"
         else:

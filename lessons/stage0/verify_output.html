@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Verify what the agent made</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Verify what the agent made</h1>
+<p>Agents sound confident even when they are wrong. Trust the checks, not the message.</p>
+<ul>
+<li><strong>Tests pass:</strong> <code>dbt build</code> is green, including new tests on keys.</li>
+<li><strong>Numbers reconcile:</strong> totals match a source you trust.</li>
+<li><strong>Row counts make sense:</strong> no fan-out from a bad join.</li>
+<li><strong>Diff is small:</strong> read every changed line. Reject edits to files you did not ask about.</li>
+<li><strong>SQL is readable:</strong> you could explain it to a reviewer without the agent.</li>
+</ul>
+<pre><code class="language-sql">-- quick fan-out check
+select count(*), count(distinct order_id) from {{ ref('fct_orders') }};
+</code></pre>
+<link rel="stylesheet" href="../../../assets/ask.css">
+<script src="../../../assets/ask.js"></script>
+</body>
+</html>

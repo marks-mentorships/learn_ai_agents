@@ -1,0 +1,71 @@
+topic: stage1
+questions:
+  - id: stage1_01
+    difficulty: easy
+    type: multiple_choice
+    prompt: "A reply comes back with stop_reason set to max_tokens. What happened?"
+    options:
+      a: "Claude finished its answer"
+      b: "Claude wants to call a tool"
+      c: "The reply hit the max_tokens cap and was cut off"
+      d: "The API key ran out of credit"
+    answer: c
+    explanation: |
+      `max_tokens` is a cap on the length of the reply. When the reply reaches it, Claude stops mid-answer and `stop_reason` is `max_tokens`. A finished answer has `end_turn`.
+    related_item: messages_api
+
+  - id: stage1_02
+    difficulty: easy
+    type: multiple_choice
+    prompt: "Where does the system prompt go in a client.messages.create call?"
+    options:
+      a: "In its own system argument"
+      b: "In messages, with role system"
+      c: "In the first user message"
+      d: "In the model name"
+    answer: a
+    explanation: |
+      The system prompt has its own `system` argument. `messages` only holds `user` and `assistant` turns.
+    related_item: system_prompt
+
+  - id: stage1_03
+    difficulty: medium
+    type: multiple_choice
+    prompt: "Your system prompt says to reply with SQL only, but one reply still comes back inside ```sql fences. What is the best fix?"
+    options:
+      a: "Raise max_tokens"
+      b: "Keep the rule in the prompt and also strip fences in code"
+      c: "Remove the system prompt"
+      d: "Ask the question twice"
+    answer: b
+    explanation: |
+      A prompt makes the right reply likely, not certain. Keep the rule and clean the reply in code, as `strip_fences` does, so a slip does not break the next step.
+    related_item: system_prompt
+
+  - id: stage1_04
+    difficulty: medium
+    type: multiple_choice
+    prompt: "Which call setting makes Claude always reply with a record_question tool call?"
+    options:
+      a: 'tool_choice={"type": "auto"}'
+      b: 'tool_choice={"type": "tool", "name": "record_question"}'
+      c: "A system prompt that says please use the tool"
+      d: "Listing record_question in tools is enough"
+    answer: b
+    explanation: |
+      With only `tools`, Claude decides whether to call a tool and may answer in text. Naming the tool in `tool_choice` forces the call, so the reply always has a `tool_use` block.
+    related_item: structured_output
+
+  - id: stage1_05
+    difficulty: hard
+    type: multiple_choice
+    prompt: "A forced record_question call comes back. How do you get the fields as a dict?"
+    options:
+      a: "json.loads(reply.content[0].text)"
+      b: "Find the block with type tool_use and read its input"
+      c: "Read reply.stop_reason"
+      d: "Run the record_question tool and read what it returns"
+    answer: b
+    explanation: |
+      The fields are in the `input` of the `tool_use` block, already parsed into a dict. You never run the tool. You only want its input.
+    related_item: structured_output

@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>The Messages API</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>The Messages API</h1>
+<p>Every agent in this course is built on one call: <code>client.messages.create</code>. You send a list of messages. Claude sends back one reply. Everything else, tools and loops included, is built on top of this call.</p>
+<h2>Set up</h2>
+<p>The course reads your key from <code>ai-agents/.env</code>. Copy <code>.env.example</code> to <code>.env</code> and fill it in:</p>
+<pre><code>ANTHROPIC_API_KEY=sk-ant-...
+AGENT_MODEL=claude-haiku-5-5
+</code></pre>
+<p>Never commit <code>.env</code>. It is already in <code>.gitignore</code>.</p>
+<p>The checker builds the client for you and passes it to your function. In your own scripts you build it like this:</p>
+<pre><code class="language-python">import anthropic
+
+client = anthropic.Anthropic()  # reads ANTHROPIC_API_KEY from the environment
+</code></pre>
+<h2>One call</h2>
+<pre><code class="language-python">import os
+
+reply = client.messages.create(
+    model=os.environ.get(&quot;AGENT_MODEL&quot;, &quot;claude-haiku-5-5&quot;),
+    max_tokens=512,
+    messages=[{&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: &quot;Name one Snowflake warehouse size.&quot;}],
+)
+print(reply.content[0].text)
+</code></pre>
+<p>Three arguments are required:</p>
+<ul>
+<li><code>model</code> is the model to use. The course reads it from <code>AGENT_MODEL</code> so you can change it in one place. The default is <code>claude-haiku-5-5</code>, which is fast and cheap.</li>
+<li><code>max_tokens</code> is the most tokens Claude may write in the reply. It is a cap, not a target. If the reply hits the cap it is cut off.</li>
+<li><code>messages</code> is the conversation so far. Each message has a <code>role</code> (<code>user</code> or <code>assistant</code>) and <code>content</code>.</li>
+</ul>
+<p>Read the model name when the call runs, not once at the top of the file. Then a change to <code>AGENT_MODEL</code> takes effect without a restart.</p>
+<h2>What comes back</h2>
+<p>The reply is a message object. The parts you use most:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>content</code></td>
+<td>A list of blocks. A plain answer is one block with <code>type == "text"</code> and the words in <code>.text</code>.</td>
+</tr>
+<tr>
+<td><code>stop_reason</code></td>
+<td>Why Claude stopped: <code>end_turn</code> when it finished, <code>max_tokens</code> when it hit the cap, <code>tool_use</code> when it wants a tool.</td>
+</tr>
+<tr>
+<td><code>usage</code></td>
+<td>Input and output token counts. You pay for both.</td>
+</tr>
+</tbody>
+</table>
+<p><code>content</code> is a list because a reply can hold more than one block. In Stage 2 a reply holds a <code>tool_use</code> block next to the text.</p>
+<h2>System prompts</h2>
+<p>A system prompt sets the rules for the whole conversation. It goes in its own <code>system</code> argument, not in <code>messages</code>:</p>
+<pre><code class="language-python">SYSTEM = &quot;You are a Snowflake analyst. Reply with Snowflake SQL only.&quot;
+
+reply = client.messages.create(
+    model=os.environ.get(&quot;AGENT_MODEL&quot;, &quot;claude-haiku-5-5&quot;),
+    max_tokens=512,
+    system=SYSTEM,
+    messages=[{&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: &quot;Count the rows in RAW_ORDERS.&quot;}],
+)
+</code></pre>
+<p>Write the system prompt like a rules file. Say what to do and what not to do. If you want SQL you can run, say so: no markdown fences, no explanation. Models still slip now and then, so clean the reply in code too. The exercise gives you a <code>strip_fences</code> helper for that.</p>
+<h2>Common pitfalls</h2>
+<ul>
+<li><strong>Putting the system prompt in <code>messages</code>.</strong> There is no <code>system</code> role in <code>messages</code>. Use the <code>system</code> argument.</li>
+<li><strong>A tiny <code>max_tokens</code>.</strong> The reply is cut off mid-sentence and <code>stop_reason</code> is <code>max_tokens</code>.</li>
+<li><strong>Hard-coding the model.</strong> Read <code>AGENT_MODEL</code> so the checker and your <code>.env</code> decide.</li>
+<li><strong>Pasting the key into code.</strong> Keep it in <code>.env</code>.</li>
+</ul>
+<h2>Walkthrough</h2>
+<ol>
+<li>Open <code>exercises/stage1/first_call.py</code>. Write <code>ask</code>: one call, return the text. Press <code>v</code>.</li>
+<li>Open <code>exercises/stage1/system_prompt.py</code>. Write <code>SYSTEM</code> and <code>ask_analyst</code>. Press <code>v</code>.</li>
+</ol>
+<p>The checker first runs your function with a fake client, which costs nothing. Only when that passes does it make one real call to Claude.</p>
+<link rel="stylesheet" href="../../../assets/ask.css">
+<script src="../../../assets/ask.js"></script>
+</body>
+</html>

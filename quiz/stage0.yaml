@@ -1,0 +1,71 @@
+topic: stage0
+questions:
+  - id: stage0_01
+    difficulty: easy
+    type: multiple_choice
+    prompt: "What makes an agent different from a plain chat model?"
+    options:
+      a: "It uses a bigger model"
+      b: "It runs in a loop: it calls tools, reads the results and decides the next step"
+      c: "It never makes mistakes"
+      d: "It only works inside an IDE"
+    answer: b
+    explanation: |
+      A chat model answers one message. An agent is a model in a loop. It calls tools such as reading a file or running a query, looks at the result, and picks the next step until the task is done.
+    related_item: what_is_agent
+
+  - id: stage0_02
+    difficulty: easy
+    type: multiple_choice
+    prompt: "Where do you put project conventions so a coding agent reads them on every task?"
+    options:
+      a: "In a rules file such as AGENTS.md"
+      b: "In a comment at the top of one model"
+      c: "In the commit message"
+      d: "Nowhere. Agents learn conventions on their own"
+    answer: a
+    explanation: |
+      A rules file such as `AGENTS.md`, `CLAUDE.md` or `.cursor/rules/` is read every time. Put naming rules, required tests and the commands to run before saying "done" there.
+    related_item: context_rules
+
+  - id: stage0_03
+    difficulty: medium
+    type: multiple_choice
+    prompt: "You connect a Snowflake MCP server so an agent can explore your tables. Which role should it use?"
+    options:
+      a: "ACCOUNTADMIN, so it never hits a permissions error"
+      b: "The same role you use to deploy to production"
+      c: "A read-only role, the smallest access that works"
+      d: "Any role. MCP servers cannot run SQL"
+    answer: c
+    explanation: |
+      Give tools the smallest access that works. A read-only role is enough for exploring, and a mistake cannot change data.
+    related_item: tools_mcp
+
+  - id: stage0_04
+    difficulty: medium
+    type: multiple_choice
+    prompt: "An agent says its new fct_orders model is correct. Which check best catches fan-out from a bad join?"
+    options:
+      a: "Ask the agent if it is sure"
+      b: "Compare count(*) with count(distinct order_id)"
+      c: "Check that the SQL file is formatted"
+      d: "Run the model twice"
+    answer: b
+    explanation: |
+      If a join fans out, `count(*)` is larger than the number of distinct order ids. Trust checks like this, not the agent's message.
+    related_item: verify_output
+
+  - id: stage0_05
+    difficulty: hard
+    type: multiple_choice
+    prompt: "Your course account is a Snowflake trial with no credit card. What happens if you try Cortex Code (CoCo) in Snowsight?"
+    options:
+      a: "It works, because CoCo is free on trials"
+      b: "It is off. AI features on a trial stay off until you add a card"
+      c: "It ends your trial and starts billing"
+      d: "It works only for ACCOUNTADMIN"
+    answer: b
+    explanation: |
+      On a self-service trial, AI features are off until an admin adds a credit card. Adding a card does not end the trial. The CoCo CLI does not work on a standard trial at all.
+    related_item: cortex_code
