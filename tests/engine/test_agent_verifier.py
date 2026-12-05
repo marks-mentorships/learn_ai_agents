@@ -1,0 +1,308 @@
+"""Engine tests for AgentVerifier. Stub clients only: nothing here touches the network
+or needs ANTHROPIC_API_KEY."""
+
+import os
+import textwrap
+from types import SimpleNamespace
+
+import pytest
+import yaml
+
+from conftest import FakeClient, text_response, tool_response
+from verifier import local
+from verifier.agent import AgentVerifier
+
+SOLVED = '''
+import os
+
+
+def say(client):
+    reply = client.messages.create(
+        model=os.environ["AGENT_MODEL"],
+        max_tokens=50,
+        messages=[{"role": "user", "content": "hi"}],
+    )
+    return reply.content[0].text
+
+
+def pack(client):
+    reply = client.messages.create(model=os.environ["AGENT_MODEL"], max_tokens=50, messages=[])
+    block = reply.content[0]
+    return {"tool": block.name, "n": block.input["n"]}
+'''
+
+SCAFFOLD = '''
+def say(client):
+    raise NotImplementedError("write say")
+
+
+def pack(client):
+    raise NotImplementedError("write pack")
+'''
+
+FIXED_TEST = '''
+import importlib
+import os
+
+module = importlib.import_module(os.environ.get("EXERCISE_MODULE", "exercises.stage1.demo"))
+
+
+class _Client:
+    class messages:
+        @staticmethod
+        def create(**kwargs):
+            block = type("B", (), {"type": "text", "text": "hello"})()
+            return type("R", (), {"content": [block], "stop_reason": "end_turn"})()
+
+
+def test_say_returns_the_text():
+    assert module.say(_Client()) == "hello"
+'''
+
+
+def make_course(tmp_path, monkeypatch, exercise=SOLVED, fixed_test=FIXED_TEST, live=None, agent_checks=None):
+    """Lay out a throwaway course root and point the verifier at it."""
+    (tmp_path / "exercises" / "stage1").mkdir(parents=True)
+    (tmp_path / "tests" / "stage1").mkdir(parents=True)
+    (tmp_path / "exercises" / "stage1" / "demo.py").write_text(textwrap.dedent(exercise))
+    (tmp_path / "tests" / "stage1" / "test_demo.py").write_text(textwrap.dedent(fixed_test))
+    if agent_checks is None:
+        agent_checks = {"fixed": "tests/stage1/test_demo.py", "live": live or []}
+    curriculum = {
+        "stages": [{
+            "id": "stage_1",
+            "title": "Stage 1",
+            "items": [{
+                "id": "demo",
+                "type": "exercise",
+                "exercise": "exercises/stage1/demo.py",
+                "verifier": "agent",
+                "agent_checks": agent_checks,
+            }],
+        }]
+    }
+    (tmp_path / "curriculum.yaml").write_text(yaml.safe_dump(curriculum))
+    monkeypatch.setattr(local, "ROOT", tmp_path)
+    monkeypatch.setattr(local, "CURRICULUM_PATH", tmp_path / "curriculum.yaml")
+    monkeypatch.delenv("EXERCISE_MODULE", raising=False)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("AGENT_MODEL", raising=False)
+    return str(tmp_path / "exercises" / "stage1" / "demo.py")
+
+
+def by_name(result):
+    return {t.name: t for t in result.tests}
+
+
+def live_tests(result):
+    return [t for t in result.tests if t.name.startswith("live call")]
+
+
+def test_fixed_part_runs_pytest_file(tmp_path, monkeypatch):
+    path = make_course(tmp_path, monkeypatch)
+    result = AgentVerifier(client_factory=lambda: FakeClient()).verify(path)
+    assert result.syntax_ok
+    assert by_name(result)["test_say_returns_the_text"].passed
+    assert result.passed
+
+
+def test_scaffold_fails_fixed_check(tmp_path, monkeypatch):
+    path = make_course(tmp_path, monkeypatch, exercise=SCAFFOLD)
+    result = AgentVerifier(client_factory=lambda: FakeClient()).verify(path)
+    assert not result.passed
+    assert result.failed_tests
+    assert not by_name(result)["test_say_returns_the_text"].passed
+
+
+def test_syntax_error_in_exercise_is_reported(tmp_path, monkeypatch):
+    path = make_course(tmp_path, monkeypatch, exercise="def say(client:\n")
+    result = AgentVerifier(client_factory=lambda: FakeClient()).verify(path)
+    assert not result.syntax_ok
+    assert not result.passed
+
+
+def test_live_without_key_fails_clearly(tmp_path, monkeypatch):
+    path = make_course(tmp_path, monkeypatch, live=[{"call": "exercises.stage1.demo:say", "expect": {"non_empty": True}}])
+    result = AgentVerifier().verify(path)
+    assert by_name(result)["test_say_returns_the_text"].passed
+    failed = [t for t in result.tests if t.name == "live call"]
+    assert len(failed) == 1
+    assert not failed[0].passed
+    assert ".env" in failed[0].message
+    assert "ANTHROPIC_API_KEY" in failed[0].message
+    assert not result.passed
+
+
+def test_key_is_loaded_from_the_course_env_file(tmp_path, monkeypatch):
+    path = make_course(tmp_path, monkeypatch, exercise=SOLVED + "\n\ndef offline(client):\n    return 'ok'\n",
+                       live=[{"call": "exercises.stage1.demo:offline", "expect": {"non_empty": True}}])
+    (tmp_path / ".env").write_text("ANTHROPIC_API_KEY=sk-ant-not-a-real-key\n")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "placeholder")
+    monkeypatch.delenv("ANTHROPIC_API_KEY")
+    result = AgentVerifier().verify(path)
+    assert result.passed, [(t.name, t.message) for t in result.tests]
+    assert os.environ["ANTHROPIC_API_KEY"] == "sk-ant-not-a-real-key"
+
+
+@pytest.mark.parametrize(
+    "call, response, expect, should_pass",
+    [
+        ("say", text_response("hello"), {"non_empty": True}, True),
+        ("say", text_response("   "), {"non_empty": True}, False),
+        ("say", text_response("  SELECT 1"), {"startswith": "SELECT"}, True),
+        ("say", text_response("select 1"), {"startswith": "SELECT"}, False),
+        ("pack", tool_response("run_sql", {"n": 2}), {"keys": ["tool", "n"]}, True),
+        ("pack", tool_response("run_sql", {"n": 2}), {"keys": ["tool", "missing"]}, False),
+        ("pack", tool_response("run_sql", {"n": 2}), {"equals": {"tool": "run_sql"}}, True),
+        ("pack", tool_response("run_sql", {"n": 2}), {"equals": {"tool": "describe_table"}}, False),
+        ("say", text_response("hello"), {"keys": ["a"]}, False),
+        ("say", text_response("hello"), {"matches": "hel"}, False),
+    ],
+)
+def test_live_expectations(tmp_path, monkeypatch, call, response, expect, should_pass):
+    path = make_course(tmp_path, monkeypatch, live=[{"call": f"exercises.stage1.demo:{call}", "expect": expect}])
+    client = FakeClient([response])
+    result = AgentVerifier(client_factory=lambda: client).verify(path)
+    live = live_tests(result)
+    assert len(live) == 1
+    assert live[0].passed is should_pass
+    assert len(client.calls) == 1
+    if not should_pass:
+        assert live[0].message
+
+
+def test_unknown_expectation_names_the_key(tmp_path, monkeypatch):
+    path = make_course(tmp_path, monkeypatch, live=[{"call": "exercises.stage1.demo:say", "expect": {"matches": "x"}}])
+    result = AgentVerifier(client_factory=lambda: FakeClient([text_response("x")])).verify(path)
+    assert "matches" in live_tests(result)[0].message
+
+
+def test_live_call_passes_client_first_then_args_and_sets_model(tmp_path, monkeypatch):
+    exercise = '''
+    import os
+
+
+    def probe(client, a, b):
+        return {"client": client.marker, "args": [a, b], "model": os.environ["AGENT_MODEL"]}
+    '''
+    path = make_course(tmp_path, monkeypatch, exercise=exercise, live=[{
+        "call": "exercises.stage1.demo:probe",
+        "args": ["x", 2],
+        "expect": {"equals": {"client": "stub", "args": ["x", 2], "model": "claude-haiku-5-5"}},
+    }])
+    client = SimpleNamespace(marker="stub")
+    # fixed test imports say(), which this exercise lacks, so give it a fixed test that always passes
+    (tmp_path / "tests" / "stage1" / "test_demo.py").write_text("def test_ok():\n    assert True\n")
+    result = AgentVerifier(client_factory=lambda: client).verify(path)
+    assert result.passed, [(t.name, t.message) for t in result.tests]
+    assert "AGENT_MODEL" not in os.environ
+
+
+def test_agent_model_already_set_is_kept(tmp_path, monkeypatch):
+    exercise = '''
+    import os
+
+
+    def probe(client):
+        return os.environ["AGENT_MODEL"]
+    '''
+    path = make_course(tmp_path, monkeypatch, exercise=exercise,
+                       live=[{"call": "exercises.stage1.demo:probe", "expect": {"startswith": "my-model"}}])
+    (tmp_path / "tests" / "stage1" / "test_demo.py").write_text("def test_ok():\n    assert True\n")
+    monkeypatch.setenv("AGENT_MODEL", "my-model")
+    result = AgentVerifier(client_factory=lambda: SimpleNamespace()).verify(path)
+    assert result.passed, [(t.name, t.message) for t in result.tests]
+
+
+def test_live_skipped_when_fixed_fails(tmp_path, monkeypatch):
+    path = make_course(tmp_path, monkeypatch, exercise=SCAFFOLD,
+                       live=[{"call": "exercises.stage1.demo:say", "expect": {"non_empty": True}}])
+    built = []
+    client = FakeClient([text_response("hello")])
+
+    def factory():
+        built.append(1)
+        return client
+
+    result = AgentVerifier(client_factory=factory).verify(path)
+    assert not result.passed
+    assert built == []
+    assert client.calls == []
+    assert live_tests(result) == []
+
+
+def test_live_skipped_when_fixed_has_zero_tests(tmp_path, monkeypatch):
+    path = make_course(tmp_path, monkeypatch, fixed_test="# no tests here\n",
+                       live=[{"call": "exercises.stage1.demo:say", "expect": {"non_empty": True}}])
+    built = []
+    result = AgentVerifier(client_factory=lambda: built.append(1) or FakeClient([text_response("hi")])).verify(path)
+    assert not result.passed
+    assert result.tests
+    assert built == []
+
+
+def test_learner_exception_becomes_one_failed_result(tmp_path, monkeypatch):
+    exercise = SOLVED + "\n\ndef boom(client):\n    raise RuntimeError('bad idea')\n"
+    path = make_course(tmp_path, monkeypatch, exercise=exercise,
+                       live=[{"call": "exercises.stage1.demo:boom", "expect": {"non_empty": True}}])
+    result = AgentVerifier(client_factory=lambda: FakeClient()).verify(path)
+    live = live_tests(result)
+    assert len(live) == 1 and not live[0].passed
+    assert "RuntimeError" in live[0].message and "bad idea" in live[0].message
+
+
+def test_sdk_error_becomes_one_failed_result(tmp_path, monkeypatch):
+    path = make_course(tmp_path, monkeypatch, live=[{"call": "exercises.stage1.demo:say", "expect": {"non_empty": True}}])
+
+    class Exploding:
+        class messages:
+            @staticmethod
+            def create(**kwargs):
+                raise ConnectionError("network is down")
+
+    result = AgentVerifier(client_factory=lambda: Exploding()).verify(path)
+    live = live_tests(result)
+    assert len(live) == 1 and not live[0].passed
+    assert "network is down" in live[0].message
+
+
+def test_client_factory_failure_becomes_a_failed_result(tmp_path, monkeypatch):
+    path = make_course(tmp_path, monkeypatch, live=[{"call": "exercises.stage1.demo:say", "expect": {"non_empty": True}}])
+
+    def factory():
+        raise ValueError("cannot build client")
+
+    result = AgentVerifier(client_factory=factory).verify(path)
+    failed = [t for t in result.tests if t.name == "live call"]
+    assert len(failed) == 1 and "cannot build client" in failed[0].message
+
+
+def test_bad_call_spec_fails_instead_of_raising(tmp_path, monkeypatch):
+    path = make_course(tmp_path, monkeypatch, live=[
+        {"call": "exercises.stage1.demo", "expect": {"non_empty": True}},
+        {"call": "exercises.stage1.demo:missing", "expect": {"non_empty": True}},
+        {"call": "exercises.stage1.nope:say", "expect": {"non_empty": True}},
+    ])
+    result = AgentVerifier(client_factory=lambda: FakeClient()).verify(path)
+    live = live_tests(result)
+    assert len(live) == 3
+    assert all(not t.passed and t.message for t in live)
+
+
+def test_edits_are_picked_up_between_verifies(tmp_path, monkeypatch):
+    path = make_course(tmp_path, monkeypatch, live=[{"call": "exercises.stage1.demo:say", "expect": {"startswith": "hello"}}])
+    verifier = AgentVerifier(client_factory=lambda: FakeClient([text_response("nope")]))
+    assert not verifier.verify(path).passed
+
+    edited = SOLVED.replace("return reply.content[0].text", "return 'hello ' + reply.content[0].text")
+    (tmp_path / "exercises" / "stage1" / "demo.py").write_text(edited)
+    (tmp_path / "tests" / "stage1" / "test_demo.py").write_text("def test_ok():\n    assert True\n")
+    verifier = AgentVerifier(client_factory=lambda: FakeClient([text_response("world")]))
+    assert verifier.verify(path).passed
+
+
+def test_missing_agent_checks_fails_clearly(tmp_path, monkeypatch):
+    path = make_course(tmp_path, monkeypatch, agent_checks={})
+    result = AgentVerifier(client_factory=lambda: FakeClient()).verify(path)
+    assert not result.passed
+    assert result.tests and "agent_checks" in result.tests[0].message
