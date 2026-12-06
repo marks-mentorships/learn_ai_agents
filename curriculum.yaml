@@ -242,3 +242,83 @@ stages:
               expect:
                 equals: {stop: end_turn}
                 contains: {answer: "99"}
+
+  - id: stage_4_guardrails
+    title: "Stage 4 — Guardrails"
+    items:
+      - id: defense_in_depth
+        title: "Defense in depth"
+        type: lesson
+        file: lessons/stage4/defense_in_depth.html
+        quiz: quiz/stage4.yaml
+
+      - id: sql_guard
+        title: "Allow only read-only SQL"
+        type: exercise
+        lesson:   lessons/stage4/defense_in_depth.html
+        exercise: exercises/stage4/sql_guard.py
+        original: originals/stage4/sql_guard.py
+        hints:    hints/stage4/sql_guard.md
+        quiz:     quiz/stage4.yaml
+        verifier: agent
+        agent_checks:
+          fixed: tests/stage4/test_sql_guard.py
+          live:
+            - call: "exercises.stage4.sql_guard:guarded_run_sql"
+              with: [snowflake]
+              args: ["DELETE FROM LEARN_SNOWFLAKE.RAW.RAW_ORDERS"]
+              expect: {keys: [error]}
+
+      - id: session_guard
+        title: "A read-only session with limits"
+        type: exercise
+        lesson:   lessons/stage4/defense_in_depth.html
+        exercise: exercises/stage4/session_guard.py
+        original: originals/stage4/session_guard.py
+        hints:    hints/stage4/session_guard.md
+        quiz:     quiz/stage4.yaml
+        verifier: agent
+        agent_checks:
+          fixed: tests/stage4/test_session_guard.py
+          live:
+            - call: "exercises.stage4.session_guard:prepare"
+              with: [snowflake]
+              expect:
+                equals: {role: LEARN_READER, warehouse: LEARN_WH, timeout: 30}
+
+      - id: budgets_approval
+        title: "Budgets and approval"
+        type: lesson
+        file: lessons/stage4/budgets_approval.html
+        quiz: quiz/stage4.yaml
+
+      - id: token_budget
+        title: "Stop at a token budget"
+        type: exercise
+        lesson:   lessons/stage4/budgets_approval.html
+        exercise: exercises/stage4/token_budget.py
+        original: originals/stage4/token_budget.py
+        hints:    hints/stage4/token_budget.md
+        quiz:     quiz/stage4.yaml
+        verifier: agent
+        agent_checks:
+          fixed: tests/stage4/test_token_budget.py
+          live:
+            - call: "exercises.stage4.token_budget:run_agent"
+              with: [client, snowflake]
+              args: ["How many rows are in LEARN_SNOWFLAKE.RAW.RAW_ORDERS?"]
+              expect:
+                contains: {answer: "99"}
+                equals: {stop: end_turn}
+
+      - id: human_approval
+        title: "Ask before running a query"
+        type: exercise
+        lesson:   lessons/stage4/budgets_approval.html
+        exercise: exercises/stage4/human_approval.py
+        original: originals/stage4/human_approval.py
+        hints:    hints/stage4/human_approval.md
+        quiz:     quiz/stage4.yaml
+        verifier: agent
+        agent_checks:
+          fixed: tests/stage4/test_human_approval.py

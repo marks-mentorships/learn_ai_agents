@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Budgets and approval</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Budgets and approval</h1>
+<blockquote>
+<p><strong>Before you start.</strong> As in the last lesson, this needs <code>LEARN_SNOWFLAKE.RAW</code> from Stage 3 of the Snowflake course and <code>LEARN_READER</code> from its Stage 2 (or <code>uv run snowflake-learn catch-up 3</code>, run from the <code>snowflake</code> folder). The live check runs over <code>[learn]</code>, or over <code>[learn_svc]</code> if you set <code>SNOWFLAKE_CONNECTION=learn_svc</code> in <code>ai-agents/.env</code>.</p>
+</blockquote>
+<p>The last lesson limited what the agent&rsquo;s SQL can do. This one limits what the agent itself can spend, and puts a person in front of the queries that matter.</p>
+<h2>max_turns is not a budget</h2>
+<p>Your Stage 3 loop stops after <code>max_turns</code> calls. That caps the number of calls, not their size. Every call resends the whole conversation, so the tenth call of a run costs far more than the first, and one wide result, such as a <code>SHOW TABLES</code> with a dozen columns per row, makes every later call bigger. Two runs with the same number of turns can differ in cost by ten times.</p>
+<p>What you pay for is tokens, and every reply tells you how many it used.</p>
+<h2>Reading usage</h2>
+<p>Each response from the Messages API has a <code>usage</code> object (<a href="https://platform.claude.com/docs/en/api/messages">Messages API</a>):</p>
+<pre><code class="language-python">reply.usage.input_tokens    # tokens sent: system prompt, tools and the whole conversation so far
+reply.usage.output_tokens   # tokens Claude wrote, thinking included
+</code></pre>
+<p><code>claude-haiku-5-5</code> thinks by default, and thinking is &ldquo;billed as output tokens, even when the thinking text isn&rsquo;t returned to you&rdquo; (<a href="https://platform.claude.com/docs/en/build-with-claude/thinking">extended thinking</a>). So a reply with one short sentence of text can still report a few hundred output tokens. <code>output_tokens</code> is the total used for billing, so add it as it is.</p>
+<p>If you later turn on prompt caching, cached input is reported separately, in <code>cache_creation_input_tokens</code> and <code>cache_read_input_tokens</code>, and the total input is the sum of the three. The course does not use caching, so <code>input_tokens + output_tokens</code> is the whole count.</p>
+<h2>Where the budget check goes</h2>
+<pre><code class="language-python">tokens += reply.usage.input_tokens + reply.usage.output_tokens
+if reply.stop_reason != &quot;tool_use&quot;:
+    return {..., &quot;stop&quot;: reply.stop_reason, &quot;tokens&quot;: tokens}
+if tokens &gt; max_total_tokens:
+    return {..., &quot;stop&quot;: &quot;budget&quot;, &quot;tokens&quot;: tokens}
+# run the tools, then loop
+</code></pre>
+<ul>
+<li><strong>After the call.</strong> You only learn what a call cost once it returns. The call that crosses the line is already paid for, so a budget is a soft cap: a run can end a little over it, by at most one call.</li>
+<li><strong>Before the tools.</strong> A run that is over budget sends no more queries to Snowflake and makes no more calls.</li>
+<li><strong>After the stop check.</strong> If Claude has already answered, there is nothing left to save, so the answer comes back with its real stop reason.</li>
+<li><strong><code>stop: "budget"</code> is a result, not an error.</strong> The caller sees why the run ended and how many tokens it used, and can decide to ask again with a bigger budget.</li>
+</ul>
+<p>What does the default of 20,000 tokens mean in money? At the Claude Haiku 5.5 prices in the course README ($0.10 per million input tokens, $0.50 per million output tokens), 20,000 input tokens cost $0.002 and 20,000 output tokens would cost $0.01. A run stops at around a cent at worst, plus the one call that crossed the line. With a larger model in <code>AGENT_MODEL</code>, the same budget in tokens costs more, which is a good reason to count tokens and not calls.</p>
+<h2>Blocked queries come back as results</h2>
+<p><code>run_tool</code> in this exercise calls <code>check_sql</code> before <code>run_sql</code>. A blocked query becomes an error result, the same shape as the errors in Stage 3:</p>
+<pre><code class="language-python">{&quot;type&quot;: &quot;tool_result&quot;, &quot;tool_use_id&quot;: &quot;toolu_01A&quot;,
+ &quot;content&quot;: &quot;Query blocked: first word DELETE is not allowed: ...&quot;, &quot;is_error&quot;: True}
+</code></pre>
+<p>Claude reads the reason and can try a <code>SELECT</code> instead. The loop does not stop, and nothing reaches Snowflake.</p>
+<h2>A person in the loop</h2>
+<p>Some actions are worth a pause even when they are allowed: a query on a large table, anything that writes, anything that costs money or cannot be undone. The simplest guard there is to ask. Your <code>run_agent</code> takes a function:</p>
+<pre><code class="language-python">def approve(sql: str) -&gt; bool: ...
+</code></pre>
+<p>and calls it before every <code>run_sql</code>. In a terminal it could be:</p>
+<pre><code class="language-python">approve = lambda sql: input(f&quot;Run {sql}? [y/N] &quot;).strip().lower() == &quot;y&quot;
+</code></pre>
+<p>When the answer is no, the query does not run, and Claude still needs a <code>tool_result</code> for that <code>tool_use</code>, so it gets one:</p>
+<pre><code class="language-python">{&quot;type&quot;: &quot;tool_result&quot;, &quot;tool_use_id&quot;: block.id,
+ &quot;content&quot;: &quot;The user did not approve this query.&quot;, &quot;is_error&quot;: True}
+</code></pre>
+<p>The loop goes on. Claude can then say what it wanted to run and why, and the person can rephrase the question.</p>
+<p><code>describe_table</code> is not gated. It reads column names, it is cheap, and asking about it would train the person to press <code>y</code> without reading. Gate what matters, not everything.</p>
+<p>You have seen this pattern already. Claude Code asks before it runs a shell command it has no rule for, and shows the command with &ldquo;This command requires approval&rdquo; (<a href="https://code.claude.com/docs/en/permissions">Claude Code permissions</a>). Cursor&rsquo;s agent also asks before running a terminal command you have not allowed. The reason is the same as here: the model chose the command, and a person who can read it is the last check before it runs.</p>
+<h2>Putting it together</h2>
+<p>A careful agent uses every layer from this stage:</p>
+<ol>
+<li><code>prepare(conn)</code> from <code>session_guard</code>: read-only role, warehouse, timeout, query tag.</li>
+<li>The loop from <code>token_budget</code>: <code>check_sql</code> on every query and a token budget.</li>
+<li><code>approve(sql)</code> from <code>human_approval</code> for the queries a person should see.</li>
+</ol>
+<p>Each exercise builds one layer, so each one can be tested on its own.</p>
+<h2>What the checks cost</h2>
+<p>The <code>token_budget</code> live check asks how many rows are in <code>RAW_ORDERS</code>. It usually takes 2 or 3 calls: one <code>COUNT(*)</code>, sometimes a <code>describe_table</code> first, then the answer. Say 3 calls with 4,000 input tokens between them and 900 output tokens, thinking included. At the README prices that is 4,000 x $0.10 / 1,000,000 = $0.0004 for input plus 900 x $0.50 / 1,000,000 = $0.00045 for output: under $0.001 per live check, or about 1,100 checks for one dollar. It is far below the 20,000-token budget, so the run ends on <code>end_turn</code>. The <code>COUNT(*)</code> comes from your Snowflake trial credits. <code>human_approval</code> has no live check and costs nothing.</p>
+<h2>Common pitfalls</h2>
+<ul>
+<li><strong>Counting calls instead of tokens.</strong> <code>max_turns</code> stays, but it is not a budget.</li>
+<li><strong>Checking the budget after the tools run.</strong> By then the query has gone to Snowflake.</li>
+<li><strong>Using <code>&gt;=</code>.</strong> A run that lands exactly on the budget is not over it.</li>
+<li><strong>Forgetting the denied <code>tool_result</code>.</strong> Every <code>tool_use</code> needs one, or the next call is rejected.</li>
+<li><strong>Stopping the loop on a denial.</strong> Claude should get the chance to explain or suggest something else.</li>
+<li><strong>Gating everything.</strong> A person asked about every metadata lookup stops reading the prompts.</li>
+</ul>
+<h2>Walkthrough</h2>
+<ol>
+<li>Open <code>exercises/stage4/token_budget.py</code>. <code>SYSTEM</code>, <code>TOOLS</code>, <code>run_sql</code>, <code>describe_table</code> and <code>check_sql</code> are ready-made. Write <code>run_tool</code>, then <code>run_agent</code> with the budget. Press <code>v</code>. The live check expects <code>99</code> in the answer and <code>stop</code> equal to <code>end_turn</code>. If the answer has no 99 in it, Claude worded it differently: press <code>v</code> again.</li>
+<li>Open <code>exercises/stage4/human_approval.py</code>. <code>run_tool</code> is ready-made. Write <code>run_agent</code> with <code>approve</code> before every <code>run_sql</code>. Press <code>v</code>. There is no live check: the fixed check passes in an <code>approve</code> that says yes or no on cue.</li>
+</ol>
+<link rel="stylesheet" href="../../../assets/ask.css">
+<script src="../../../assets/ask.js"></script>
+</body>
+</html>

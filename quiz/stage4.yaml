@@ -1,0 +1,71 @@
+topic: stage4
+questions:
+  - id: stage4_01
+    difficulty: medium
+    type: multiple_choice
+    prompt: "Your agent has a SQL allowlist in Python. Why should it still connect as LEARN_READER instead of your admin login?"
+    options:
+      a: "The allowlist is slower than a role"
+      b: "LEARN_READER has a larger warehouse"
+      c: "A Python check can have a bug or miss a trick; a role that cannot write stops the statement in Snowflake itself"
+      d: "Snowflake only accepts queries sent from the Python connector when the primary role of the session has no write privileges at all"
+    answer: c
+    explanation: |
+      The role is the wall and the allowlist is a second layer. If the guard misses a comment trick or a new keyword, `LEARN_READER` still has no privilege to change or drop anything, so Snowflake refuses the statement.
+    related_item: defense_in_depth
+
+  - id: stage4_02
+    difficulty: hard
+    type: multiple_choice
+    prompt: "Why does check_sql remove strings and comments before it looks for blocked words?"
+    options:
+      a: "So SELECT 'drop table x' passes, and so a ; or DROP hidden from Snowflake inside a comment cannot hide from the guard either"
+      b: "Snowflake does not allow string literals or comments in queries that run under a read-only role such as LEARN_READER"
+      c: "It makes the regular expression shorter"
+      d: "Comments are billed as extra tokens"
+    answer: a
+    explanation: |
+      A keyword inside a string is data, not code, so it must not block the query. The scanner also has to read strings and comments the way Snowflake does, or a quote inside a `//` comment could make it treat real code as a string.
+    related_item: sql_guard
+
+  - id: stage4_03
+    difficulty: easy
+    type: multiple_choice
+    prompt: "What does ALTER SESSION SET QUERY_TAG = 'learn-agent' give you?"
+    options:
+      a: "It makes the session read-only"
+      b: "Every query the agent runs carries the tag, so you can find them in query history"
+      c: "It limits how long each query can run"
+      d: "It picks the warehouse"
+    answer: b
+    explanation: |
+      The tag is stored with each query. Filter `QUERY_HISTORY` on `QUERY_TAG = 'learn-agent'` to see exactly what Claude ran. The time limit is `STATEMENT_TIMEOUT_IN_SECONDS`.
+    related_item: session_guard
+
+  - id: stage4_04
+    difficulty: medium
+    type: multiple_choice
+    prompt: "In token_budget, the total goes over max_total_tokens on a reply that asks for a tool. What happens?"
+    options:
+      a: "The tool runs, then the loop stops"
+      b: "The loop calls Claude once more with a shorter prompt"
+      c: "max_tokens is lowered for the next call"
+      d: "The loop stops with stop budget before running that reply's tools"
+    answer: d
+    explanation: |
+      The check sits right after the call and before the tools. A run that is already over budget sends no more queries and makes no more calls. The total includes thinking, which is billed as output tokens.
+    related_item: token_budget
+
+  - id: stage4_05
+    difficulty: easy
+    type: multiple_choice
+    prompt: "The user denies a query in human_approval. What goes back to Claude?"
+    options:
+      a: "A tool_result for that tool_use_id with content The user did not approve this query. and is_error true"
+      b: "Nothing: the loop raises an exception"
+      c: "A tool_result holding the columns of the query and an empty list of rows, without is_error, as if the table were empty"
+      d: "A new user message asking Claude to stop"
+    answer: a
+    explanation: |
+      Every `tool_use` still needs a `tool_result`. The error result tells Claude the query did not run, and the loop goes on so Claude can say what it wanted to do.
+    related_item: human_approval

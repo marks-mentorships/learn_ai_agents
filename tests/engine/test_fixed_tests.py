@@ -22,6 +22,10 @@ EXERCISES = [
     ("stage3", "agent_loop"),
     ("stage3", "stop_conditions"),
     ("stage3", "tool_errors"),
+    ("stage4", "sql_guard"),
+    ("stage4", "session_guard"),
+    ("stage4", "token_budget"),
+    ("stage4", "human_approval"),
 ]
 IDS = [f"{stage}/{exercise_id}" for stage, exercise_id in EXERCISES]
 
