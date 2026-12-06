@@ -138,7 +138,7 @@ From Stage 2 on, the live check of an exercise can make more than one call, and 
 | `stop_conditions` | No live check |
 | `tool_errors` | A loop of usually 3 to 5 Anthropic calls, with Snowflake queries |
 | `sql_guard` | Snowflake only: opens a connection, but the `DELETE` it sends is blocked before any query runs. No Anthropic call |
-| `session_guard` | Snowflake only: `USE ROLE LEARN_READER`, `USE WAREHOUSE LEARN_WH`, two `ALTER SESSION` settings, then a `SELECT` and a `SHOW` to read them back. No Anthropic call |
+| `session_guard` | Snowflake only: `USE ROLE LEARN_READER`, `USE SECONDARY ROLES NONE`, `USE WAREHOUSE LEARN_WH`, two `ALTER SESSION` settings, then a `SELECT` and a `SHOW` to read them back. No Anthropic call |
 | `token_budget` | A loop of usually 2 or 3 Anthropic calls and one `COUNT(*)` on Snowflake |
 | `human_approval` | No live check |
 
@@ -152,7 +152,7 @@ SNOWFLAKE_CONNECTION=learn_svc
 
 Every live check only needs `SELECT`, `DESCRIBE` and `SHOW` on `LEARN_SNOWFLAKE.RAW`, and `LEARN_READER` has what they need: `USAGE` on the `LEARN_SNOWFLAKE` database, the `RAW` schema and the `LEARN_WH` warehouse, and `SELECT` on future tables in `RAW`, which covers the tables Stage 3 creates. The `[learn_svc]` block in the Snowflake README already sets `role = "LEARN_READER"` and `warehouse = "LEARN_WH"`. After `snowflake-learn reset` or on a new trial, `catch-up` creates `LEARN_SVC` without a public key, so run the `service_user` exercise again to set it before the next check.
 
-`session_guard` switches to `LEARN_READER` itself, so it passes over `[learn]` as well as `[learn_svc]`: your trial login holds `ACCOUNTADMIN`, which inherits `SYSADMIN`, which holds `LEARN_ROLE`, which holds `LEARN_READER`. `[learn_svc]` is still the safer choice for an agent, because that user has no other role to switch back to.
+`session_guard` switches to `LEARN_READER` itself, so it passes over `[learn]` as well as `[learn_svc]`: your trial login holds `ACCOUNTADMIN`, which inherits `SYSADMIN`, which holds `LEARN_ROLE`, which holds `LEARN_READER`. It also runs `USE SECONDARY ROLES NONE`, because `USE ROLE` changes only the primary role, and your secondary roles, `ALL` by default, would still let `ACCOUNTADMIN` authorize a `DELETE` or `DROP`. `[learn_svc]` is still the safer choice for an agent, because that user has no other role to switch back to.
 
 If `[learn]` uses MFA, each check that touches Snowflake opens a new connection and can ask for an MFA approval. Token caching avoids that: keep `authenticator = "username_password_mfa"` in `[learn]`, as the Snowflake course sets up. In `connections.toml`, `client_request_mfa_token = true` asks the connector to cache the MFA token. From connector version 5 it is a deprecated alias of `client_store_temporary_credential`, which is already `true` by default. Caching also needs the account setting `ALTER ACCOUNT SET ALLOW_CLIENT_MFA_CACHING = TRUE;`. Stage 0 of the Snowflake course runs it by hand, and `catch-up` does not, so run it again on a new trial ([Python connector parameters](https://docs.snowflake.com/en/developer-guide/python-connector/python-connector-api), [MFA token caching](https://docs.snowflake.com/en/user-guide/security-mfa)).
 

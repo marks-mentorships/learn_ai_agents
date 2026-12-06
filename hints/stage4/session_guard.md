@@ -2,7 +2,7 @@
 
 Two halves, one cursor:
 
-1. Run the four statements from the exercise, in order: role, warehouse, timeout, query tag.
+1. Run the five statements from the exercise, in order: role, secondary roles, warehouse, timeout, query tag.
 2. Ask Snowflake what it set. `SELECT CURRENT_ROLE(), CURRENT_WAREHOUSE()` gives one row with two values. `SHOW PARAMETERS ... IN SESSION` gives one row per parameter, and the `LIKE` filter leaves only the one you want.
 
 Return what Snowflake reports, not the strings you sent: the point of reading back is to catch a setting that did not take.
@@ -19,6 +19,8 @@ value = cur.fetchone()[names.index("value")]   # "30", a string
 
 `int(value)` turns it into `30`. Put the cursor work in `try`/`finally` so `cur.close()` always runs.
 
+Do not skip `USE SECONDARY ROLES NONE`. `USE ROLE` changes only the primary role, and secondary roles, which are `ALL` by default, authorize everything except `CREATE`. Over `[learn]` that would leave `ACCOUNTADMIN` able to delete or drop.
+
 ## Hint 3
 
 ```python
@@ -26,6 +28,7 @@ def prepare(conn) -> dict:
     cur = conn.cursor()
     try:
         cur.execute("USE ROLE LEARN_READER")
+        cur.execute("USE SECONDARY ROLES NONE")
         cur.execute("USE WAREHOUSE LEARN_WH")
         cur.execute("ALTER SESSION SET STATEMENT_TIMEOUT_IN_SECONDS = 30")
         cur.execute("ALTER SESSION SET QUERY_TAG = 'learn-agent'")

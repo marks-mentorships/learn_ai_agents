@@ -7,7 +7,7 @@ text('stops',1290,125,38,'start',GREY);
 highlight(210,385,470,70);                       // the layer that holds whatever the SQL says
 const bands=[
   [150,'check_sql: an allowlist','allowed first words, one statement','your python',['writes, before they reach','snowflake, with a reason']],
-  [350,'role LEARN_READER','USAGE and SELECT on RAW, nothing else','snowflake',['any write, drop or grant,','however the SQL is written']],
+  [350,'role LEARN_READER','secondary roles NONE; USAGE, SELECT on RAW','snowflake',['any write, drop or grant,','however the SQL is written']],
   [550,'warehouse LEARN_WH, LEARN_MONITOR','STATEMENT_TIMEOUT_IN_SECONDS = 30','snowflake',['long or expensive queries']],
   [750,"QUERY_TAG = 'learn-agent'",'stored with every statement','snowflake',['nothing: you find and','audit the queries later']],
 ];

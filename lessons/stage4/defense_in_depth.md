@@ -13,7 +13,7 @@ No single guard is enough, so you stack them. Each layer catches what the one be
 | An allowlist for SQL | Your Python | Writes before they reach Snowflake, with a reason Claude can read |
 | A query tag | Snowflake | Nothing, but you can find and audit every query afterwards |
 
-![Claude's SQL passes four layers before it reaches LEARN_SNOWFLAKE.RAW: check_sql in your Python blocks a DELETE by its first word, the role LEARN_READER stops any write, drop or grant, the LEARN_WH warehouse with LEARN_MONITOR and STATEMENT_TIMEOUT_IN_SECONDS = 30 stops long or expensive queries, and QUERY_TAG = 'learn-agent' stops nothing but lets you audit the queries later.](../../images/stage4/defense_in_depth/layers.png)
+![Claude's SQL passes four layers before it reaches LEARN_SNOWFLAKE.RAW: check_sql in your Python blocks a DELETE by its first word, the role LEARN_READER with secondary roles NONE stops any write, drop or grant, the LEARN_WH warehouse with LEARN_MONITOR and STATEMENT_TIMEOUT_IN_SECONDS = 30 stops long or expensive queries, and QUERY_TAG = 'learn-agent' stops nothing but lets you audit the queries later.](../../images/stage4/defense_in_depth/layers.png)
 
 The order matters. The Snowflake layers come first because they do not depend on your code being right.
 
@@ -26,7 +26,9 @@ There are two ways to run as `LEARN_READER`:
 - **Connect as `LEARN_SVC`.** Set `SNOWFLAKE_CONNECTION=learn_svc` in `ai-agents/.env`. The service user's default role is `LEARN_READER`, and it is the only role it has, so there is nothing to switch to. This is the strongest option.
 - **Switch roles in your own session.** Run `USE ROLE LEARN_READER` over `[learn]`. The docs say "to use a role, the role must have been granted to the user" ([USE ROLE](https://docs.snowflake.com/en/sql-reference/sql/use-role)), and a role counts as granted when it is lower in the hierarchy of a role you hold: `CURRENT_AVAILABLE_ROLES` lists "all roles that are granted directly to the user plus all account-level roles lower in the hierarchies of these roles" ([CURRENT_AVAILABLE_ROLES](https://docs.snowflake.com/en/sql-reference/functions/current_available_roles)). Your trial login has `ACCOUNTADMIN`, which inherits `SYSADMIN`, which holds `LEARN_ROLE`, which holds `LEARN_READER`. So the switch works.
 
-The second way has a catch. Your login can also switch back: a `USE ROLE ACCOUNTADMIN` in the same session undoes the whole layer. That is why `USE` is one of the words the allowlist blocks, and why `LEARN_SVC` is the better choice for an agent that runs unattended.
+`USE ROLE` changes only the primary role, though. Your secondary roles stay active, and since the 2024_08 behavior change every user's default secondary roles are `ALL` ([BCR-1692](https://docs.snowflake.com/en/release-notes/bcr-bundles/2024_08/bcr-1692)). Secondary roles authorize every action except `CREATE` ([access control](https://docs.snowflake.com/en/user-guide/security-access-control-overview)), so after the switch `ACCOUNTADMIN` would still authorize a `DELETE` or a `DROP`. `USE SECONDARY ROLES NONE` turns them off: "the authorization for all SQL actions is provided via the primary role" ([USE SECONDARY ROLES](https://docs.snowflake.com/en/sql-reference/sql/use-secondary-roles)). Over `[learn_svc]` it changes nothing, because `LEARN_SVC` holds only `LEARN_READER` and `PUBLIC`.
+
+The second way has another catch. Your login can also switch back: a `USE ROLE ACCOUNTADMIN` or `USE SECONDARY ROLES ALL` in the same session undoes the whole layer. That is why `USE` is one of the words the allowlist blocks, and why `LEARN_SVC` is the better choice for an agent that runs unattended.
 
 ## Layer 2: limits on time and cost
 
@@ -36,10 +38,11 @@ A read-only role can still run a query that scans for an hour. Three settings ke
 - **A statement timeout.** `STATEMENT_TIMEOUT_IN_SECONDS` is the "amount of time, in seconds, after which a running SQL statement (query, DDL, DML, and so on) is canceled by the system". The default is 172800 seconds, two days ([parameters](https://docs.snowflake.com/en/sql-reference/parameters#statement_timeout_in_seconds)). An agent's questions take seconds, so 30 is plenty.
 - **A query tag.** `QUERY_TAG` is a string stored with every statement the session runs ([parameters](https://docs.snowflake.com/en/sql-reference/parameters#query_tag)). It changes nothing about the query. It lets you find the agent's queries later.
 
-All three are session settings, so the agent sets them right after it connects:
+These three and the two role statements are session settings, so the agent runs them right after it connects:
 
 ```sql
 USE ROLE LEARN_READER;
+USE SECONDARY ROLES NONE;
 USE WAREHOUSE LEARN_WH;
 ALTER SESSION SET STATEMENT_TIMEOUT_IN_SECONDS = 30;
 ALTER SESSION SET QUERY_TAG = 'learn-agent';
@@ -94,7 +97,7 @@ Even so, this guard is a second layer. It is about 60 lines of hand-written pars
 
 ## What the checks cost
 
-Neither live check calls Claude, so neither costs anything on your Anthropic account. `sql_guard` opens a Snowflake connection and sends nothing: the `DELETE` is blocked before `conn` is touched. `session_guard` runs four settings, a `SELECT` of two context functions and a `SHOW`, which use next to no warehouse time from your trial credits.
+Neither live check calls Claude, so neither costs anything on your Anthropic account. `sql_guard` opens a Snowflake connection and sends nothing: the `DELETE` is blocked before `conn` is touched. `session_guard` runs five settings, a `SELECT` of two context functions and a `SHOW`, which use next to no warehouse time from your trial credits.
 
 ## Common pitfalls
 

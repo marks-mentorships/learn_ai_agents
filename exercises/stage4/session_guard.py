@@ -3,8 +3,11 @@
 You write prepare(conn). It sets up a Snowflake session for the agent before any of
 Claude's SQL runs, then checks what Snowflake actually set.
 
-TASK: write prepare(conn) -> dict. With one cursor, run these four statements in order:
+TASK: write prepare(conn) -> dict. With one cursor, run these five statements in order:
     USE ROLE LEARN_READER
+    USE SECONDARY ROLES NONE
+        so only LEARN_READER authorizes what the session runs; secondary roles
+        (ALL by default) would still let your admin login delete or drop
     USE WAREHOUSE LEARN_WH
     ALTER SESSION SET STATEMENT_TIMEOUT_IN_SECONDS = 30
     ALTER SESSION SET QUERY_TAG = 'learn-agent'
@@ -28,5 +31,5 @@ Lesson: lessons/stage4/defense_in_depth.html
 
 
 def prepare(conn) -> dict:
-    # TODO: run the four settings, read them back, and return {"role", "warehouse", "timeout"}
-    raise NotImplementedError("Write prepare(): set the role, warehouse, timeout and query tag, then read them back.")
+    # TODO: run the five settings, read them back, and return {"role", "warehouse", "timeout"}
+    raise NotImplementedError("Write prepare(): set the role, secondary roles, warehouse, timeout and query tag, then read them back.")

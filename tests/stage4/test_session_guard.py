@@ -10,6 +10,7 @@ module = importlib.import_module(os.environ.get("EXERCISE_MODULE", "exercises.st
 
 SETTINGS = [
     "USE ROLE LEARN_READER",
+    "USE SECONDARY ROLES NONE",
     "USE WAREHOUSE LEARN_WH",
     "ALTER SESSION SET STATEMENT_TIMEOUT_IN_SECONDS = 30",
     "ALTER SESSION SET QUERY_TAG = 'learn-agent'",
@@ -51,9 +52,9 @@ def test_prepare_sets_role_warehouse_timeout_and_tag_in_order(fake_conn):
     _prepare(conn)
     ran = [_norm(sql) for sql in conn.executed]
     print(f"OUTPUT: prepare() ran {conn.executed!r}", flush=True)
-    assert ran[:4] == [_norm(sql) for sql in SETTINGS], (
-        "Run the four settings first, in this order: USE ROLE LEARN_READER, USE WAREHOUSE LEARN_WH, "
-        "the statement timeout, then the query tag."
+    assert ran[:5] == [_norm(sql) for sql in SETTINGS], (
+        "Run the five settings first, in this order: USE ROLE LEARN_READER, USE SECONDARY ROLES NONE, "
+        "USE WAREHOUSE LEARN_WH, the statement timeout, then the query tag."
     )
     assert any("'learn-agent'" in sql for sql in conn.executed), "Set QUERY_TAG to 'learn-agent', lowercase, in single quotes."
 
@@ -63,7 +64,7 @@ def test_prepare_reads_the_settings_back(fake_conn):
     result = _prepare(conn)
     print(f"OUTPUT: prepare() returned {result!r}", flush=True)
     ran = [_norm(sql) for sql in conn.executed]
-    assert _norm(CURRENT) in ran[4:] and _norm(SHOW_TIMEOUT) in ran[4:], (
+    assert _norm(CURRENT) in ran[5:] and _norm(SHOW_TIMEOUT) in ran[5:], (
         f"After the settings, read them back with {CURRENT} and {SHOW_TIMEOUT}."
     )
     assert result == {"role": "LEARN_READER", "warehouse": "LEARN_WH", "timeout": 30}
