@@ -124,7 +124,7 @@ The SDK is async, so the course wraps each call in `asyncio.run()`, which gives 
 
 ## What the checks cost
 
-None of the three checks in this lesson's two exercises calls Claude. The `mcp_server` live check connects to your server in memory and lists its tools: no process, no Snowflake. The `mcp_client` live check starts your server and runs one `SELECT COUNT(*)`, plus the five session settings and two read-backs from `prepare`, which use a few seconds of `LEARN_WH` from your trial credits.
+None of the checks in this lesson's two exercises calls Claude. The `mcp_server` live check connects to your server in memory and lists its tools: no process, no Snowflake. The `mcp_client` live check starts your server and runs one `SELECT COUNT(*)`, plus the five session settings and two read-backs from `prepare`, which use a few seconds of `LEARN_WH` from your trial credits.
 
 ## Common pitfalls
 
