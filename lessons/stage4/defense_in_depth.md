@@ -13,6 +13,8 @@ No single guard is enough, so you stack them. Each layer catches what the one be
 | An allowlist for SQL | Your Python | Writes before they reach Snowflake, with a reason Claude can read |
 | A query tag | Snowflake | Nothing, but you can find and audit every query afterwards |
 
+![Claude's SQL passes four layers before it reaches LEARN_SNOWFLAKE.RAW: check_sql in your Python blocks a DELETE by its first word, the role LEARN_READER stops any write, drop or grant, the LEARN_WH warehouse with LEARN_MONITOR and STATEMENT_TIMEOUT_IN_SECONDS = 30 stops long or expensive queries, and QUERY_TAG = 'learn-agent' stops nothing but lets you audit the queries later.](../../images/stage4/defense_in_depth/layers.png)
+
 The order matters. The Snowflake layers come first because they do not depend on your code being right.
 
 ## Layer 1: a role that cannot write
@@ -103,6 +105,8 @@ Neither live check calls Claude, so neither costs anything on your Anthropic acc
 - **Returning what you asked for.** `prepare` returns what Snowflake reports. Returning the strings you sent would hide a setting that did not take.
 
 ## Walkthrough
+
+![check_sql removes comments and strings before it judges a query: SELECT id, 'drop table x' AS note FROM t -- DROP it is allowed because both DROPs were in a string and a comment, /* hi */ DELETE FROM t is blocked on its first word DELETE, and SHOW STAGES ->> REMOVE @s is blocked because ->> runs a second statement.](../../images/stage4/sql_guard/stripped_sql.png)
 
 1. Open `exercises/stage4/sql_guard.py`. `run_sql`, `ALLOWED_FIRST_WORDS` and `BLOCKED_WORDS` are ready-made. Write `check_sql`, then `guarded_run_sql`. Press `v`. The fixed check runs about 35 allowed and blocked queries; the live check sends a `DELETE` and expects an `error` key back.
 2. Open `exercises/stage4/session_guard.py` and write `prepare`. Press `v`. The live check expects role `LEARN_READER`, warehouse `LEARN_WH` and timeout `30`. It works over `[learn]` and over `[learn_svc]`. If `USE ROLE LEARN_READER` fails, finish Stage 2 of the Snowflake course or run `catch-up 3`, then press `v` again; running it twice is safe, because the settings last only for the check's own session.

@@ -48,6 +48,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 </tr>
 </tbody>
 </table>
+<p><img alt="Claude's SQL passes four layers before it reaches LEARN_SNOWFLAKE.RAW: check_sql in your Python blocks a DELETE by its first word, the role LEARN_READER stops any write, drop or grant, the LEARN_WH warehouse with LEARN_MONITOR and STATEMENT_TIMEOUT_IN_SECONDS = 30 stops long or expensive queries, and QUERY_TAG = 'learn-agent' stops nothing but lets you audit the queries later." src="../../images/stage4/defense_in_depth/layers.png" /></p>
 <p>The order matters. The Snowflake layers come first because they do not depend on your code being right.</p>
 <h2>Layer 1: a role that cannot write</h2>
 <p>In Stage 2 of the Snowflake course you built <code>LEARN_READER</code>: <code>USAGE</code> on the <code>LEARN_SNOWFLAKE</code> database, the <code>RAW</code> schema and the <code>LEARN_WH</code> warehouse, and <code>SELECT</code> on future tables in <code>RAW</code>. It owns nothing and has no privilege to insert, update, delete, create or drop. If a <code>DELETE</code> ever reaches Snowflake under this role, Snowflake refuses it. That holds no matter how the statement is written, which is more than any check in Python can promise.</p>
@@ -146,6 +147,7 @@ ORDER BY start_time DESC;
 <li><strong>Returning what you asked for.</strong> <code>prepare</code> returns what Snowflake reports. Returning the strings you sent would hide a setting that did not take.</li>
 </ul>
 <h2>Walkthrough</h2>
+<p><img alt="check_sql removes comments and strings before it judges a query: SELECT id, 'drop table x' AS note FROM t -- DROP it is allowed because both DROPs were in a string and a comment, /* hi */ DELETE FROM t is blocked on its first word DELETE, and SHOW STAGES -&gt;&gt; REMOVE @s is blocked because -&gt;&gt; runs a second statement." src="../../images/stage4/sql_guard/stripped_sql.png" /></p>
 <ol>
 <li>Open <code>exercises/stage4/sql_guard.py</code>. <code>run_sql</code>, <code>ALLOWED_FIRST_WORDS</code> and <code>BLOCKED_WORDS</code> are ready-made. Write <code>check_sql</code>, then <code>guarded_run_sql</code>. Press <code>v</code>. The fixed check runs about 35 allowed and blocked queries; the live check sends a <code>DELETE</code> and expects an <code>error</code> key back.</li>
 <li>Open <code>exercises/stage4/session_guard.py</code> and write <code>prepare</code>. Press <code>v</code>. The live check expects role <code>LEARN_READER</code>, warehouse <code>LEARN_WH</code> and timeout <code>30</code>. It works over <code>[learn]</code> and over <code>[learn_svc]</code>. If <code>USE ROLE LEARN_READER</code> fails, finish Stage 2 of the Snowflake course or run <code>catch-up 3</code>, then press <code>v</code> again; running it twice is safe, because the settings last only for the check&rsquo;s own session.</li>

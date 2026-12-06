@@ -34,6 +34,8 @@ if tokens > max_total_tokens:
 # run the tools, then loop
 ```
 
+![The running total of input_tokens plus output_tokens grows from 2,700 after call 1 to 8,000, 16,100 and 26,500 after call 4, which crosses max_total_tokens = 20,000, so the run returns stop "budget" with tokens 26,500 and runs no tools. Before that, each run_sql goes through check_sql and approve(sql), and a block or a no comes back as an is_error result.](../../images/stage4/budgets_approval/token_budget.png)
+
 - **After the call.** You only learn what a call cost once it returns. The call that crosses the line is already paid for, so a budget is a soft cap: a run can end a little over it, by at most one call.
 - **Before the tools.** A run that is over budget sends no more queries to Snowflake and makes no more calls.
 - **After the stop check.** If Claude has already answered, there is nothing left to save, so the answer comes back with its real stop reason.
@@ -106,3 +108,5 @@ The `token_budget` live check asks how many rows are in `RAW_ORDERS`. It usually
 
 1. Open `exercises/stage4/token_budget.py`. `SYSTEM`, `TOOLS`, `run_sql`, `describe_table` and `check_sql` are ready-made. Write `run_tool`, then `run_agent` with the budget. Press `v`. The live check expects `99` in the answer and `stop` equal to `end_turn`. If the answer has no 99 in it, Claude worded it differently: press `v` again.
 2. Open `exercises/stage4/human_approval.py`. `run_tool` is ready-made. Write `run_agent` with `approve` before every `run_sql`. Press `v`. There is no live check: the fixed check passes in an `approve` that says yes or no on cue.
+
+![On stop_reason tool_use, describe_table goes straight to run_tool, while run_sql waits for approve(sql): yes runs it, no sends a tool_result with "The user did not approve this query." and is_error true. All tool_results go back in one user message for the next turn, and end_turn returns the answer.](../../images/stage4/human_approval/approve_gate.png)

@@ -34,6 +34,7 @@ if tokens &gt; max_total_tokens:
     return {..., &quot;stop&quot;: &quot;budget&quot;, &quot;tokens&quot;: tokens}
 # run the tools, then loop
 </code></pre>
+<p><img alt="The running total of input_tokens plus output_tokens grows from 2,700 after call 1 to 8,000, 16,100 and 26,500 after call 4, which crosses max_total_tokens = 20,000, so the run returns stop &quot;budget&quot; with tokens 26,500 and runs no tools. Before that, each run_sql goes through check_sql and approve(sql), and a block or a no comes back as an is_error result." src="../../images/stage4/budgets_approval/token_budget.png" /></p>
 <ul>
 <li><strong>After the call.</strong> You only learn what a call cost once it returns. The call that crosses the line is already paid for, so a budget is a soft cap: a run can end a little over it, by at most one call.</li>
 <li><strong>Before the tools.</strong> A run that is over budget sends no more queries to Snowflake and makes no more calls.</li>
@@ -85,6 +86,7 @@ if tokens &gt; max_total_tokens:
 <li>Open <code>exercises/stage4/token_budget.py</code>. <code>SYSTEM</code>, <code>TOOLS</code>, <code>run_sql</code>, <code>describe_table</code> and <code>check_sql</code> are ready-made. Write <code>run_tool</code>, then <code>run_agent</code> with the budget. Press <code>v</code>. The live check expects <code>99</code> in the answer and <code>stop</code> equal to <code>end_turn</code>. If the answer has no 99 in it, Claude worded it differently: press <code>v</code> again.</li>
 <li>Open <code>exercises/stage4/human_approval.py</code>. <code>run_tool</code> is ready-made. Write <code>run_agent</code> with <code>approve</code> before every <code>run_sql</code>. Press <code>v</code>. There is no live check: the fixed check passes in an <code>approve</code> that says yes or no on cue.</li>
 </ol>
+<p><img alt="On stop_reason tool_use, describe_table goes straight to run_tool, while run_sql waits for approve(sql): yes runs it, no sends a tool_result with &quot;The user did not approve this query.&quot; and is_error true. All tool_results go back in one user message for the next turn, and end_turn returns the answer." src="../../images/stage4/human_approval/approve_gate.png" /></p>
 <link rel="stylesheet" href="../../../assets/ask.css">
 <script src="../../../assets/ask.js"></script>
 </body>
