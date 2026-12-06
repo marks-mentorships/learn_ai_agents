@@ -15,6 +15,7 @@ dependencies = [
     "anthropic",
     "python-dotenv",
     "snowflake-connector-python>=5.0",
+    "mcp>=2.0",
 ]
 
 [project.scripts]

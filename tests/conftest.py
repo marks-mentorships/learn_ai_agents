@@ -4,11 +4,20 @@
 should hand back, one per `messages.create` call:
 
     client = fake_client([tool_response("run_sql", {"query": "select 1"}), text_response("done")])
+
+`mcp_session` connects a ClientSession to an MCP server object in memory (no subprocess,
+no network). Use it inside `asyncio.run`:
+
+    async def run():
+        async with mcp_session(server) as session:
+            return await session.list_tools()
 """
 
+from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
 import pytest
+from mcp.client import Client
 
 
 def text_response(text: str, stop_reason: str = "end_turn", input_tokens: int = 100, output_tokens: int = 20):
@@ -137,3 +146,18 @@ class FakeConnection:
 @pytest.fixture
 def fake_conn():
     return FakeConnection
+
+
+@pytest.fixture
+def mcp_session():
+    """Factory: `mcp_session(server)` is an async context manager that connects to an
+    `MCPServer` (or lowlevel `Server`) in memory and yields the initialized `ClientSession`.
+    It uses the SDK's `Client` with mode="legacy", the initialize handshake that a
+    `stdio_client` connection performs, so server-to-client requests also work."""
+
+    @asynccontextmanager
+    async def connect(server):
+        async with Client(server, mode="legacy") as client:
+            yield client.session
+
+    return connect
