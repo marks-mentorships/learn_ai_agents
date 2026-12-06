@@ -11,19 +11,23 @@ from types import SimpleNamespace
 import pytest
 
 
-def text_response(text: str, stop_reason: str = "end_turn"):
+def text_response(text: str, stop_reason: str = "end_turn", input_tokens: int = 100, output_tokens: int = 20):
     """A response holding one text block, shaped like the SDK's Message."""
     return SimpleNamespace(
         content=[SimpleNamespace(type="text", text=text)],
         stop_reason=stop_reason,
+        usage=SimpleNamespace(input_tokens=input_tokens, output_tokens=output_tokens),
     )
 
 
-def tool_response(name: str, input: dict, tool_id: str = "toolu_fake_1"):
+def tool_response(
+    name: str, input: dict, tool_id: str = "toolu_fake_1", input_tokens: int = 100, output_tokens: int = 20
+):
     """A response holding one tool_use block, shaped like the SDK's Message."""
     return SimpleNamespace(
         content=[SimpleNamespace(type="tool_use", id=tool_id, name=name, input=input)],
         stop_reason="tool_use",
+        usage=SimpleNamespace(input_tokens=input_tokens, output_tokens=output_tokens),
     )
 
 
