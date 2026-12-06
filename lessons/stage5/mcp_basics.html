@@ -46,6 +46,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 </tbody>
 </table>
 <p>The host is the part that holds the model. The server never sees the conversation: it gets a tool name and arguments, runs the tool and sends back a result. That split matters for safety, as you will see below.</p>
+<p><img alt="The host (Claude Code, Cursor or mcp_agent.py) holds Claude, the conversation and one ClientSession per server. Over stdio it sends tools/call with only {&quot;name&quot;: &quot;run_sql&quot;, &quot;arguments&quot;: {&quot;sql&quot;: &quot;SELECT COUNT(*) FROM LEARN_SNOWFLAKE.RAW.RAW_ORDERS&quot;}} to mcp_server.py, whose MCPServer(&quot;learn-snowflake&quot;) offers describe_table and run_sql and never sees the conversation. The result comes back on stdout as text content holding {&quot;columns&quot;: [&quot;N&quot;], &quot;rows&quot;: [[99]]} and is_error False." src="../../images/stage5/mcp_basics/host_client_server.png" /></p>
 <h2>Tools, resources and prompts</h2>
 <p>A server can offer three kinds of things, which the docs call primitives (<a href="https://modelcontextprotocol.io/docs/learn/architecture">architecture</a>):</p>
 <ul>
@@ -147,6 +148,7 @@ print(asyncio.run(count_tools([&quot;python&quot;, &quot;exercises/stage5/mcp_se
 <li><strong>Guarding only <code>run_sql</code>.</strong> <code>describe_table</code> builds SQL from its argument, so it needs the guard too.</li>
 </ul>
 <h2>Walkthrough</h2>
+<p><img alt="A call goes from the host through the MCP client (ClientSession) and stdio into mcp_server.py. There run_sql(sql) calls check_sql(sql) first; if it is ok, get_conn() opens Snowflake on the first call, runs prepare and keeps the same _conn, and the query runs on LEARN_SNOWFLAKE.RAW as LEARN_READER with secondary roles NONE, warehouse LEARN_WH, a 30-second timeout and the query tag 'learn-mcp'. If it is blocked, the tool raises ToolError(f&quot;Query blocked: {reason}&quot;) and the client gets is_error=True with &quot;Error executing tool run_sql: Query blocked: first word DELETE is not allowed: ...&quot;." src="../../images/stage5/mcp_server/server_chain.png" /></p>
 <ol>
 <li>Open <code>exercises/stage5/mcp_server.py</code>. <code>mcp</code>, <code>check_sql</code>, <code>prepare</code>, <code>query</code>, <code>describe</code> and <code>list_tool_names</code> are ready-made. Write <code>get_conn</code>, then put <code>@mcp.tool()</code> on <code>run_sql</code> and <code>describe_table</code> and fill them in. Press <code>v</code>. The fixed check connects to your server in memory with a fake connection, calls both tools with allowed, blocked and failing SQL, and starts your file over stdio once to list its tools. The live check expects <code>describe_table, run_sql</code>.</li>
 <li>Try it by hand if you like: <code>uv run python exercises/stage5/mcp_server.py</code> starts the server and waits for JSON-RPC on standard input. Press <code>Ctrl+C</code> to stop it.</li>

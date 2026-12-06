@@ -14,6 +14,8 @@ uv run snowflake-learn catch-up 3
 
 Stage 4 also needs Stage 2 of the Snowflake course: the read-only role `LEARN_READER`, granted to `LEARN_ROLE`. `catch-up 3` runs Stages 0 to 3, so the same command creates it.
 
+Stage 5 builds on Stage 4. Its MCP server ships with the Stage 4 guard `check_sql` and the session settings from `prepare` ready-made: `USE ROLE LEARN_READER`, `USE SECONDARY ROLES NONE`, `USE WAREHOUSE LEARN_WH`, the 30-second timeout and a query tag, now `learn-mcp`. Finish Stage 4 first. The Snowflake objects are the same as Stage 4's, so `catch-up 3` covers them too.
+
 You should already be comfortable with:
 
 - **Python.** Functions, dicts and lists. The course teaches the Anthropic SDK, not Python basics.
@@ -30,6 +32,7 @@ You also need an Anthropic API key from the [Claude Console](https://platform.cl
 - The Snowflake course's trial account and `learn` connection
 - For Stages 2 and 3: the Snowflake course's Stage 3 tables in `LEARN_SNOWFLAKE.RAW`
 - For Stage 4: those tables and the Snowflake course's Stage 2 role `LEARN_READER`
+- For Stage 5: the same as Stage 4, with Stage 4 of this course done
 - [VSCode](https://code.visualstudio.com/) (recommended editor)
 
 ## Setup
@@ -48,7 +51,7 @@ code .
 uv sync
 ```
 
-This installs the Anthropic SDK and the `ai-agents-learn` command.
+This installs the Anthropic SDK, the official MCP Python SDK (`mcp>=2.0`, used in Stage 5) and the `ai-agents-learn` command.
 
 **3. Add your API key.**
 
@@ -141,6 +144,9 @@ From Stage 2 on, the live check of an exercise can make more than one call, and 
 | `session_guard` | Snowflake only: `USE ROLE LEARN_READER`, `USE SECONDARY ROLES NONE`, `USE WAREHOUSE LEARN_WH`, two `ALTER SESSION` settings, then a `SELECT` and a `SHOW` to read them back. No Anthropic call |
 | `token_budget` | A loop of usually 2 or 3 Anthropic calls and one `COUNT(*)` on Snowflake |
 | `human_approval` | No live check |
+| `mcp_server` | Connects to your server in memory and lists its tools: no server process, no Snowflake, no Anthropic call |
+| `mcp_client` | Starts your `mcp_server.py` as a process, which opens Snowflake: the five `prepare` settings, two read-backs and one `COUNT(*)` on `RAW_ORDERS`. No Anthropic call |
+| `mcp_agent` | A loop of usually 2 or 3 Anthropic calls, with tools from your `mcp_server.py` started as a process, which runs the same settings and a `COUNT(*)` on Snowflake |
 
 The checks that touch Snowflake connect with the `[learn]` connection from the Snowflake course, or the one named in `SNOWFLAKE_CONNECTION`, and run on the warehouse in that connection. Those queries use warehouse credits from your Snowflake trial, as in the Snowflake course.
 
@@ -154,6 +160,8 @@ Every live check only needs `SELECT`, `DESCRIBE` and `SHOW` on `LEARN_SNOWFLAKE.
 
 `session_guard` switches to `LEARN_READER` itself, so it passes over `[learn]` as well as `[learn_svc]`: your trial login holds `ACCOUNTADMIN`, which inherits `SYSADMIN`, which holds `LEARN_ROLE`, which holds `LEARN_READER`. It also runs `USE SECONDARY ROLES NONE`, because `USE ROLE` changes only the primary role, and your secondary roles, `ALL` by default, would still let `ACCOUNTADMIN` authorize a `DELETE` or `DROP`. `[learn_svc]` is still the safer choice for an agent, because that user has no other role to switch back to.
 
+In Stage 5, the `mcp_client` and `mcp_agent` checks do not connect to Snowflake themselves. They start your `mcp_server.py` as a child process over stdio and pass it your environment, so the server reads `SNOWFLAKE_CONNECTION` (or falls back to `[learn]`), opens its own connection on the first tool call and runs `prepare`. Like `session_guard`, it switches to `LEARN_READER` with secondary roles `NONE` itself, so both checks pass over `[learn]` and `[learn_svc]`. The `mcp_server` check never starts a process and never touches Snowflake.
+
 If `[learn]` uses MFA, each check that touches Snowflake opens a new connection and can ask for an MFA approval. Token caching avoids that: keep `authenticator = "username_password_mfa"` in `[learn]`, as the Snowflake course sets up. In `connections.toml`, `client_request_mfa_token = true` asks the connector to cache the MFA token. From connector version 5 it is a deprecated alias of `client_store_temporary_credential`, which is already `true` by default. Caching also needs the account setting `ALTER ACCOUNT SET ALLOW_CLIENT_MFA_CACHING = TRUE;`. Stage 0 of the Snowflake course runs it by hand, and `catch-up` does not, so run it again on a new trial ([Python connector parameters](https://docs.snowflake.com/en/developer-guide/python-connector/python-connector-api), [MFA token caching](https://docs.snowflake.com/en/user-guide/security-mfa)).
 
 ## Stages
@@ -165,6 +173,7 @@ If `[learn]` uses MFA, each check that touches Snowflake opens a new connection 
 | 2 | Tools | `run_sql` and `describe_table` on Snowflake, their tool definitions, one tool round trip |
 | 3 | The agent loop | A loop that runs until `end_turn`, stop reasons and `max_turns`, tool errors returned as results |
 | 4 | Guardrails | `check_sql`, an allowlist for SQL; a read-only session with `LEARN_WH`, a 30-second timeout and the `learn-agent` query tag; a token budget; an approval step before `run_sql` |
+| 5 | MCP | A Snowflake MCP server with `run_sql` and `describe_table` behind `check_sql` and a `LEARN_READER` session tagged `learn-mcp`; a stdio client; an agent whose tools come from the server; the server in Claude Code and Cursor, and the Snowflake-managed MCP server |
 
 ## Cost
 
@@ -175,5 +184,7 @@ Claude Haiku 5.5 costs $0.10 per million input tokens and $0.50 per million outp
 A loop check in Stage 3 makes a few calls, and each call resends the whole conversation, so it uses a few thousand tokens. Say 4 calls with 6,000 input tokens between them and 1,200 output tokens (thinking included). That is 6,000 x $0.10 / 1,000,000 = $0.0006 for input plus 1,200 x $0.50 / 1,000,000 = $0.0006 for output: about $0.0012 per check, or roughly 800 checks for one dollar. The `tool_errors` check resends a wide `SHOW TABLES` result, so allow up to 10,000 input and 1,500 output tokens: $0.001 plus $0.00075, under $0.002. The Snowflake queries in Stages 2 and 3 come from your trial credits, not your Anthropic account.
 
 In Stage 4, only `token_budget` calls Claude. It usually makes 3 calls with about 4,000 input tokens between them and 900 output tokens. That is 4,000 x $0.10 / 1,000,000 = $0.0004 for input plus 900 x $0.50 / 1,000,000 = $0.00045 for output: $0.00085, under $0.001 per check, or about 1,100 checks for one dollar. `sql_guard` and `session_guard` cost nothing on your Anthropic account, and `human_approval` has no live check. The Snowflake statements in Stage 4 come from your trial credits.
+
+In Stage 5, only `mcp_agent` calls Claude. It usually makes 2 or 3 calls, and its tool list, which now comes from your server's docstrings, is about the size of Stage 4's. Say 3 calls with 4,000 input tokens between them and 900 output tokens: 4,000 x $0.10 / 1,000,000 = $0.0004 for input plus 900 x $0.50 / 1,000,000 = $0.00045 for output, under $0.001 per check, or about 1,100 checks for one dollar. `mcp_server` and `mcp_client` cost nothing on your Anthropic account. Each `mcp_client` and `mcp_agent` check opens one Snowflake connection through the server, which uses a few seconds of `LEARN_WH` from your trial credits.
 
 A failing fixed check costs nothing, because no call is made. If you change `AGENT_MODEL` to a larger model, each check costs more.

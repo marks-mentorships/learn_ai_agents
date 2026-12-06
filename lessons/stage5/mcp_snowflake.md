@@ -73,6 +73,8 @@ Open one session and keep it for the whole run. Each new session starts a new se
 
 The loop itself is Stage 3's: `max_tokens=1024`, `system=SYSTEM`, the tools from the server, the reply appended unchanged, all of a turn's results in one user message, and `max_turns` as the stop.
 
+![open_session(DEFAULT_SERVER) runs once per run, so there is one process and one connection. session.list_tools() returns the MCP tools, and to_anthropic_tool maps tool.name to "name", tool.description to "description" and tool.input_schema to "input_schema". Those tools go to client.messages.create with max_tokens=1024. On tool_use, run_tool awaits session.call_tool(block.name, block.input) and builds a tool_result with "is_error": True when result.is_error is set, for the next turn. On end_turn the run returns {"answer": "RAW_ORDERS has 99 rows.", "turns": 2, "stop": "end_turn"}, or "max_turns" after max_turns = 8 calls.](../../images/stage5/mcp_agent/mcp_tools_loop.png)
+
 ## The Snowflake-managed MCP server
 
 Snowflake also runs MCP servers for you. The docs call it the **Snowflake-managed MCP server**: it "lets AI agents securely retrieve data from Snowflake accounts without needing to deploy separate infrastructure" ([Snowflake-managed MCP server](https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-agents-mcp)). You create it as an object with SQL and list its tools in a YAML specification:
@@ -104,6 +106,8 @@ It is a Cortex feature even for plain SQL: "The SQL execution tool runs through 
 | Tools | Anything you write in Python | The six tool types above |
 | Needs | The `mcp` package | Cortex database roles and an OAuth integration or a token with a network policy |
 | Who can use it | Hosts on your machine | Any MCP client that can reach your account and sign in |
+
+![Claude Code (.mcp.json), Cursor (.cursor/mcp.json) and mcp_agent.py (open_session()) each start the same mcp_server.py over stdio with SNOWFLAKE_CONNECTION=learn_svc; it runs check_sql on every call and queries LEARN_SNOWFLAKE.RAW as LEARN_READER with secondary roles NONE. Below, any MCP client (Claude, ChatGPT, Cursor) reaches the Snowflake-managed server LEARN_SNOWFLAKE.WORK.SQL_MCP over Streamable HTTP with OAuth or a token, at https://<account_url>/api/v2/databases/<database>/schemas/<schema>/mcp-servers/<name>; its sql_exec_tool is SYSTEM_EXECUTE_SQL with read_only: true and query_timeout: 30, and runs with the caller's role. The server enforces, the host asks.](../../images/stage5/mcp_snowflake/two_servers.png)
 
 The hand-built server is the right way to learn, and to add tools Snowflake does not offer. The managed one is the right way to share Snowflake with Claude, ChatGPT or Cursor across a team, because there is nothing to install or keep running and access is granted with roles.
 

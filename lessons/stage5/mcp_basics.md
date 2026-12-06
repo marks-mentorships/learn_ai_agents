@@ -18,6 +18,8 @@ MCP has three parts. The docs put it this way: "an MCP host — an AI applicatio
 
 The host is the part that holds the model. The server never sees the conversation: it gets a tool name and arguments, runs the tool and sends back a result. That split matters for safety, as you will see below.
 
+![The host (Claude Code, Cursor or mcp_agent.py) holds Claude, the conversation and one ClientSession per server. Over stdio it sends tools/call with only {"name": "run_sql", "arguments": {"sql": "SELECT COUNT(*) FROM LEARN_SNOWFLAKE.RAW.RAW_ORDERS"}} to mcp_server.py, whose MCPServer("learn-snowflake") offers describe_table and run_sql and never sees the conversation. The result comes back on stdout as text content holding {"columns": ["N"], "rows": [[99]]} and is_error False.](../../images/stage5/mcp_basics/host_client_server.png)
+
 ## Tools, resources and prompts
 
 A server can offer three kinds of things, which the docs call primitives ([architecture](https://modelcontextprotocol.io/docs/learn/architecture)):
@@ -134,6 +136,8 @@ None of the three checks in this lesson's two exercises calls Claude. The `mcp_s
 - **Guarding only `run_sql`.** `describe_table` builds SQL from its argument, so it needs the guard too.
 
 ## Walkthrough
+
+![A call goes from the host through the MCP client (ClientSession) and stdio into mcp_server.py. There run_sql(sql) calls check_sql(sql) first; if it is ok, get_conn() opens Snowflake on the first call, runs prepare and keeps the same _conn, and the query runs on LEARN_SNOWFLAKE.RAW as LEARN_READER with secondary roles NONE, warehouse LEARN_WH, a 30-second timeout and the query tag 'learn-mcp'. If it is blocked, the tool raises ToolError(f"Query blocked: {reason}") and the client gets is_error=True with "Error executing tool run_sql: Query blocked: first word DELETE is not allowed: ...".](../../images/stage5/mcp_server/server_chain.png)
 
 1. Open `exercises/stage5/mcp_server.py`. `mcp`, `check_sql`, `prepare`, `query`, `describe` and `list_tool_names` are ready-made. Write `get_conn`, then put `@mcp.tool()` on `run_sql` and `describe_table` and fill them in. Press `v`. The fixed check connects to your server in memory with a fake connection, calls both tools with allowed, blocked and failing SQL, and starts your file over stdio once to list its tools. The live check expects `describe_table, run_sql`.
 2. Try it by hand if you like: `uv run python exercises/stage5/mcp_server.py` starts the server and waits for JSON-RPC on standard input. Press `Ctrl+C` to stop it.
