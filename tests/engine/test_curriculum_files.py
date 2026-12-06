@@ -113,7 +113,7 @@ def test_a_quiz_shared_by_several_items_is_loaded_once():
     from quiz.loader import load_topics_for_items
 
     with_quiz = [it for it in CURRICULUM if it.quiz_path]
-    assert len(with_quiz) == 26
+    assert len(with_quiz) == 31
     topics = load_topics_for_items(with_quiz)
-    assert len(topics) == 5
-    assert [len(t.questions) for t in topics] == [5, 5, 5, 5, 5]
+    assert len(topics) == 6
+    assert [len(t.questions) for t in topics] == [5, 5, 5, 5, 5, 5]

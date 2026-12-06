@@ -1,0 +1,71 @@
+topic: stage5
+questions:
+  - id: stage5_01
+    difficulty: easy
+    type: multiple_choice
+    prompt: "Claude Code starts your mcp_server.py and lists its tools. In MCP terms, which part is Claude Code?"
+    options:
+      a: "The server"
+      b: "The host: the AI application, which creates one client per server it connects to"
+      c: "The transport"
+      d: "A resource that the server reads when it starts up, before any client has connected to it over stdio"
+    answer: b
+    explanation: |
+      The host is the application that holds the model. It creates one MCP client per server, and each client keeps one connection. Your `mcp_server.py` is the server; stdio is the transport between them.
+    related_item: mcp_basics
+
+  - id: stage5_02
+    difficulty: medium
+    type: multiple_choice
+    prompt: "Your run_sql tool raises ValueError(\"Query blocked: first word DELETE is not allowed\"). What does the client get?"
+    options:
+      a: "The session is closed and the client raises ValueError"
+      b: "A result with is_error False and the message as text"
+      c: "A JSON-RPC error with code -32602"
+      d: "A result with is_error True whose text is only Error executing tool run_sql, so Claude cannot see why"
+    answer: d
+    explanation: |
+      `MCPServer` treats any exception other than `ToolError` (or `MCPError`) as a crash: it logs the traceback on the server and sends only `Error executing tool run_sql`. Raise `ToolError` and the message reaches the client in an `is_error` result.
+    related_item: mcp_server
+
+  - id: stage5_03
+    difficulty: medium
+    type: multiple_choice
+    prompt: "Why does call_tool pass env=dict(os.environ) to StdioServerParameters?"
+    options:
+      a: "Without it the server starts with only a few safe defaults such as HOME and PATH, so it would not see SNOWFLAKE_CONNECTION"
+      b: "stdio_client refuses to start a process without an env argument"
+      c: "It makes the server process run faster"
+      d: "It sends your environment to Claude so the model can read SNOWFLAKE_CONNECTION and the other variables before it chooses a tool"
+    answer: a
+    explanation: |
+      `stdio_client` merges your `env` over a short default list (`HOME`, `LOGNAME`, `PATH`, `SHELL`, `TERM`, `USER` on macOS and Linux). A full copy is fine for a server you wrote; for someone else's server, pass only what it needs.
+    related_item: mcp_client
+
+  - id: stage5_04
+    difficulty: hard
+    type: multiple_choice
+    prompt: "Claude Code and Cursor can both ask before they run a tool. Why does your MCP server still run check_sql itself?"
+    options:
+      a: "MCP requires every server to validate SQL before the protocol will accept a tools/call request"
+      b: "The host sends the SQL to the server encrypted, so only the server can read it"
+      c: "The server is the only code that runs on every call from every host; a host's prompt is its own choice and can be switched off"
+      d: "check_sql makes the queries cheaper"
+    answer: c
+    explanation: |
+      You do not control the host. Anything that must always hold, the guard and the read-only role, belongs in the server and in Snowflake. The same goes for Snowflake's own server: `read_only: true` and the caller's role, not the client, decide what runs.
+    related_item: mcp_snowflake
+
+  - id: stage5_05
+    difficulty: medium
+    type: multiple_choice
+    prompt: "In mcp_agent, why open one MCP session around the whole loop instead of one per tool call?"
+    options:
+      a: "The Messages API rejects tool results that came from a second session"
+      b: "Each session starts a new server process, which opens a new Snowflake connection and runs prepare again"
+      c: "A session can only call one tool"
+      d: "MCP sessions expire after one second"
+    answer: b
+    explanation: |
+      Over stdio, a session is a server process. One session per run means one process, one Snowflake connection and one set of session settings for every turn.
+    related_item: mcp_agent

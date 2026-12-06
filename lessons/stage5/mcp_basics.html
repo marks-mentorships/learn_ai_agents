@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>MCP: hosts, clients and servers</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>MCP: hosts, clients and servers</h1>
+<blockquote>
+<p><strong>Before you start.</strong> This stage builds on Stage 4: your server ships with the <code>check_sql</code> guard and the <code>prepare</code> session settings ready-made, so finish that stage first if you have not. The <code>mcp_client</code> and <code>mcp_agent</code> live checks start your <code>mcp_server.py</code> as a real process, and that process opens Snowflake itself with <code>[learn]</code> (or whatever <code>SNOWFLAKE_CONNECTION</code> names), switches to <code>LEARN_READER</code> and queries <code>LEARN_SNOWFLAKE.RAW</code>. So the tables from Stage 3 of the Snowflake course and the role from its Stage 2 must exist; <code>uv run snowflake-learn catch-up 3</code> from the <code>snowflake</code> folder creates them.</p>
+</blockquote>
+<p>In Stages 2 to 4 your tools lived inside your script. <code>run_sql</code> and <code>describe_table</code> were Python functions, <code>TOOLS</code> described them to Claude, and only your own loop could call them. If you wanted the same Snowflake tools in Claude Code or Cursor, you would have to write them again for each.</p>
+<p>The <strong>Model Context Protocol (MCP)</strong> fixes that. A tool becomes a small program of its own, an MCP server, and any application that speaks MCP can list its tools and call them. You write the Snowflake tools, and the guard around them, once.</p>
+<h2>Hosts, clients and servers</h2>
+<p>MCP has three parts. The docs put it this way: &ldquo;an MCP host — an AI application like Claude Code or Claude Desktop — establishes connections to one or more MCP servers. The MCP host accomplishes this by creating one MCP client for each MCP server&rdquo; (<a href="https://modelcontextprotocol.io/docs/learn/architecture">architecture</a>).</p>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>What it is</th>
+<th>In this stage</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Host</td>
+<td>The AI application the person uses. It talks to the model and decides which tools to offer.</td>
+<td>Claude Code, Cursor, or your own <code>mcp_agent.py</code></td>
+</tr>
+<tr>
+<td>Client</td>
+<td>One connection from the host to one server.</td>
+<td>A <code>ClientSession</code> in your code</td>
+</tr>
+<tr>
+<td>Server</td>
+<td>A program that offers tools (and maybe resources and prompts).</td>
+<td>Your <code>mcp_server.py</code></td>
+</tr>
+</tbody>
+</table>
+<p>The host is the part that holds the model. The server never sees the conversation: it gets a tool name and arguments, runs the tool and sends back a result. That split matters for safety, as you will see below.</p>
+<h2>Tools, resources and prompts</h2>
+<p>A server can offer three kinds of things, which the docs call primitives (<a href="https://modelcontextprotocol.io/docs/learn/architecture">architecture</a>):</p>
+<ul>
+<li><strong>Tools</strong>: &ldquo;executable functions that AI applications can invoke to perform actions&rdquo;, such as a database query. The model decides when to call them.</li>
+<li><strong>Resources</strong>: &ldquo;data sources that provide contextual information&rdquo;, such as a file or a table&rsquo;s schema. The host reads them; they do not run anything.</li>
+<li><strong>Prompts</strong>: &ldquo;reusable templates that help structure interactions with language models&rdquo;, such as a few-shot example.</li>
+</ul>
+<p>Each has a method to list what is there (<code>tools/list</code>, <code>resources/list</code>, <code>prompts/list</code>) and one to use it (<code>tools/call</code>, <code>resources/read</code>, <code>prompts/get</code>). Your server offers two tools and nothing else, which is also all that the Snowflake-managed MCP server supports: it &ldquo;doesn&rsquo;t support &hellip; resources, prompts, roots, and sampling&rdquo; (<a href="https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-agents-mcp">Snowflake-managed MCP server</a>).</p>
+<h2>Two transports: stdio and Streamable HTTP</h2>
+<p>The messages are JSON-RPC 2.0. How they travel is the transport, and MCP has two (<a href="https://modelcontextprotocol.io/docs/learn/architecture">architecture</a>):</p>
+<ul>
+<li><strong>stdio</strong>: the host starts the server as a child process and writes requests to its standard input; the server answers on its standard output. Local, one client per server, nothing to deploy. This is what you build.</li>
+<li><strong>Streamable HTTP</strong>: the server runs as a web service and clients POST to a URL. Remote, many clients, with HTTP authentication such as OAuth or a bearer token. The Snowflake-managed MCP server is one of these.</li>
+</ul>
+<p>One rule follows from stdio: standard output belongs to the protocol. A <code>print()</code> in a stdio server writes into the middle of the JSON-RPC stream and breaks the connection. Log to standard error instead, which is what the SDK&rsquo;s own logging does.</p>
+<p>You can switch the same server to HTTP with <code>mcp.run(transport="streamable-http")</code>, which serves it at <code>http://localhost:8000/mcp</code> (<a href="https://github.com/modelcontextprotocol/python-sdk">Python SDK README</a>). This course stays on stdio.</p>
+<h3>Connecting</h3>
+<p>A client and server agree on a protocol version before they talk. Up to revision <code>2025-11-25</code> that is an <code>initialize</code> handshake at the start of the session, which <code>ClientSession.initialize()</code> sends for you. The newest revision, <code>2026-07-28</code>, makes every request carry its own version and capabilities and adds an optional <code>server/discover</code> request instead (<a href="https://modelcontextprotocol.io/docs/learn/architecture">architecture</a>). The Python SDK speaks both, and Snowflake&rsquo;s server supports <code>2025-11-25</code>, so the handshake is what you will meet in practice.</p>
+<h2>A server in Python</h2>
+<p>The course uses the official <a href="https://py.sdk.modelcontextprotocol.io/">MCP Python SDK</a>, version 2. Its server class is <code>MCPServer</code>. Older tutorials, written for version 1, call the same class <code>FastMCP</code> and import it from <code>mcp.server.fastmcp</code>; in version 2 that import fails, and the class is &ldquo;renamed to <code>MCPServer</code>&rdquo; (<a href="https://py.sdk.modelcontextprotocol.io/migration/">migration guide</a>).</p>
+<pre><code class="language-python">from mcp.server import MCPServer
+
+mcp = MCPServer(&quot;learn-snowflake&quot;)
+
+
+@mcp.tool()
+def describe_table(table: str) -&gt; dict:
+    &quot;&quot;&quot;Get the column names and types of one Snowflake table.&quot;&quot;&quot;
+    ...
+
+
+if __name__ == &quot;__main__&quot;:
+    mcp.run()
+</code></pre>
+<p><code>@mcp.tool()</code> does the work you did by hand in Stage 2. The function name becomes the tool name, the type hints become the input schema (<code>table: str</code> turns into <code>{"type": "object", "properties": {"table": {"type": "string"}}, "required": ["table"]}</code>), and the docstring becomes the description Claude reads. The SDK README says it plainly: &ldquo;no JSON Schema (<code>a: int, b: int</code> <em>is</em> the schema)&rdquo; (<a href="https://github.com/modelcontextprotocol/python-sdk">Python SDK README</a>). A <code>dict</code> you return goes back as JSON text. <code>mcp.run()</code> with no arguments serves over stdio.</p>
+<h3>Errors a client can read</h3>
+<p>What happens when a tool raises depends on what it raises (<a href="https://py.sdk.modelcontextprotocol.io/client/">the client</a>, <a href="https://py.sdk.modelcontextprotocol.io/migration/">migration guide</a>):</p>
+<table>
+<thead>
+<tr>
+<th>The tool raises</th>
+<th>The client gets</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ToolError("Query blocked: ...")</code></td>
+<td>A normal result with <code>is_error=True</code> and the text <code>Error executing tool run_sql: Query blocked: ...</code></td>
+</tr>
+<tr>
+<td>Any other exception, such as <code>ValueError</code></td>
+<td>A result with <code>is_error=True</code> and only the text <code>Error executing tool run_sql</code></td>
+</tr>
+<tr>
+<td><code>MCPError</code></td>
+<td>No result: a JSON-RPC error, which the client raises as an exception</td>
+</tr>
+</tbody>
+</table>
+<p>So a tool failure is part of the conversation, not a crash: the session stays open and the next call works. But only <code>ToolError</code> carries your words through. A plain exception is treated as a crash in the server: the SDK logs the traceback on the server side, and &ldquo;nothing from the original reaches the client&rdquo; (the <code>UnexpectedToolError</code> docstring in <code>mcp/server/mcpserver/exceptions.py</code>). For a blocked query, Claude needs the reason to rewrite it, so your tools raise <code>ToolError</code> with the guard&rsquo;s reason, and catch Snowflake&rsquo;s errors to raise them again as <code>ToolError</code> with Snowflake&rsquo;s text. Import it with <code>from mcp.server.mcpserver.exceptions import ToolError</code>.</p>
+<p>In Python the flag is <code>result.is_error</code>. On the wire it is <code>isError</code>, and that is the name you will see in the specification and in JSON, but the Python object has no <code>isError</code> attribute.</p>
+<h3>Open Snowflake late, and once</h3>
+<p>A host such as Claude Code starts its configured servers when a session starts, and lists their tools before anyone asks a question. If your server connected to Snowflake at import time, every editor launch would open a session, and a server with a broken connection could not even list its tools. So <code>get_conn()</code> opens the connection on the first tool call, runs <code>prepare(conn)</code> on it (<code>USE ROLE LEARN_READER</code>, <code>USE SECONDARY ROLES NONE</code>, <code>USE WAREHOUSE LEARN_WH</code>, a 30-second timeout and the query tag <code>learn-mcp</code>) and keeps it in <code>_conn</code> for the life of the process. A stdio server serves one client, so one connection is enough.</p>
+<p>The tag is different from Stage 4&rsquo;s <code>learn-agent</code> on purpose: in query history, <code>QUERY_TAG = 'learn-mcp'</code> shows exactly what came through MCP, whichever host sent it.</p>
+<h2>The guard belongs in the server</h2>
+<p>In Stage 4 your loop checked Claude&rsquo;s SQL before running it. With MCP, the loop is someone else&rsquo;s: Claude Code, Cursor, or a host you have never seen. None of them knows about <code>check_sql</code>, and you cannot rely on them to ask before they call. The only code that runs on every call is the server&rsquo;s. So <code>run_sql</code> checks the SQL itself, and so does <code>describe_table</code>, because the table name it receives goes straight into <code>DESCRIBE TABLE {table}</code>: a &ldquo;table name&rdquo; of <code>X; DROP TABLE Y</code> is SQL too.</p>
+<p>The other layers move with it. The server&rsquo;s own session is <code>LEARN_READER</code> with secondary roles off, whatever login <code>[learn]</code> uses, so even a statement the guard misses cannot write.</p>
+<h2>A client in Python</h2>
+<p>Your own code can be a host too. The low-level pieces are <code>StdioServerParameters</code>, <code>stdio_client</code> and <code>ClientSession</code>:</p>
+<pre><code class="language-python">import asyncio
+import os
+
+from mcp import ClientSession, StdioServerParameters, stdio_client
+
+
+async def count_tools(command: list[str]) -&gt; int:
+    params = StdioServerParameters(command=command[0], args=command[1:], env=dict(os.environ))
+    async with stdio_client(params) as (read, write):
+        async with ClientSession(read, write) as session:
+            await session.initialize()
+            listed = await session.list_tools()
+    return len(listed.tools)
+
+
+print(asyncio.run(count_tools([&quot;python&quot;, &quot;exercises/stage5/mcp_server.py&quot;])))
+</code></pre>
+<p><code>stdio_client</code> starts the process and hands back two streams; <code>ClientSession</code> speaks MCP over them. <code>session.call_tool(name, arguments)</code> returns a result with <code>.content</code>, a list of blocks such as <code>{"type": "text", "text": ...}</code>, and <code>.is_error</code>.</p>
+<p>Pass <code>env=dict(os.environ)</code>. Without it, <code>stdio_client</code> starts the server with only the variables it considers &ldquo;safe to inherit&rdquo;, such as <code>HOME</code>, <code>PATH</code> and <code>USER</code> (see <code>get_default_environment</code> in the SDK&rsquo;s <code>mcp/client/stdio.py</code>), and your server would not see <code>SNOWFLAKE_CONNECTION</code>. The small default is deliberate: a full copy also hands the server your <code>ANTHROPIC_API_KEY</code> and anything else in your shell. That is fine for a server you wrote. For someone else&rsquo;s server, pass only the variables it needs.</p>
+<p>The SDK is async, so the course wraps each call in <code>asyncio.run()</code>, which gives the rest of your code plain functions. The SDK also has a higher-level <code>Client</code> class that does the start-up in one line; the ready-made <code>list_tool_names()</code> uses it to connect to <code>mcp</code> in memory, without a process. The exercises use <code>ClientSession</code> because it shows each step.</p>
+<h2>What the checks cost</h2>
+<p>None of the three checks in this lesson&rsquo;s two exercises calls Claude. The <code>mcp_server</code> live check connects to your server in memory and lists its tools: no process, no Snowflake. The <code>mcp_client</code> live check starts your server and runs one <code>SELECT COUNT(*)</code>, plus the five session settings and two read-backs from <code>prepare</code>, which use a few seconds of <code>LEARN_WH</code> from your trial credits.</p>
+<h2>Common pitfalls</h2>
+<ul>
+<li><strong>Raising <code>ValueError</code> for a blocked query.</strong> The client sees only <code>Error executing tool run_sql</code>, and Claude cannot tell why. Raise <code>ToolError</code>.</li>
+<li><strong>Connecting at import time.</strong> The server would open Snowflake whenever a host starts it, even to list tools. Connect in <code>get_conn()</code>.</li>
+<li><strong>Forgetting <code>@mcp.tool()</code>.</strong> The function exists but the server does not offer it: <code>tools/list</code> comes back without it and a call gets <code>Unknown tool: run_sql</code>.</li>
+<li><strong>Printing to standard output.</strong> In a stdio server that corrupts the protocol stream.</li>
+<li><strong>Dropping the environment.</strong> Without <code>env=dict(os.environ)</code> the server starts without <code>SNOWFLAKE_CONNECTION</code>.</li>
+<li><strong>Guarding only <code>run_sql</code>.</strong> <code>describe_table</code> builds SQL from its argument, so it needs the guard too.</li>
+</ul>
+<h2>Walkthrough</h2>
+<ol>
+<li>Open <code>exercises/stage5/mcp_server.py</code>. <code>mcp</code>, <code>check_sql</code>, <code>prepare</code>, <code>query</code>, <code>describe</code> and <code>list_tool_names</code> are ready-made. Write <code>get_conn</code>, then put <code>@mcp.tool()</code> on <code>run_sql</code> and <code>describe_table</code> and fill them in. Press <code>v</code>. The fixed check connects to your server in memory with a fake connection, calls both tools with allowed, blocked and failing SQL, and starts your file over stdio once to list its tools. The live check expects <code>describe_table, run_sql</code>.</li>
+<li>Try it by hand if you like: <code>uv run python exercises/stage5/mcp_server.py</code> starts the server and waits for JSON-RPC on standard input. Press <code>Ctrl+C</code> to stop it.</li>
+<li>Open <code>exercises/stage5/mcp_client.py</code> and write <code>call_tool</code> and <code>list_tools</code>. Press <code>v</code>. The fixed check runs a tiny echo server from <code>tests/stage5/echo_server.py</code> over real stdio. The live check starts your <code>mcp_server.py</code> and expects <code>99</code> in the text of a <code>COUNT(*)</code> on <code>RAW_ORDERS</code>. If it reports a Snowflake error, finish <code>mcp_server</code> first and check that <code>[learn]</code> connects.</li>
+</ol>
+<link rel="stylesheet" href="../../../assets/ask.css">
+<script src="../../../assets/ask.js"></script>
+</body>
+</html>

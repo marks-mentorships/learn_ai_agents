@@ -322,3 +322,69 @@ stages:
         verifier: agent
         agent_checks:
           fixed: tests/stage4/test_human_approval.py
+
+  - id: stage_5_mcp
+    title: "Stage 5 — MCP"
+    items:
+      - id: mcp_basics
+        title: "MCP: hosts, clients and servers"
+        type: lesson
+        file: lessons/stage5/mcp_basics.html
+        quiz: quiz/stage5.yaml
+
+      - id: mcp_server
+        title: "A Snowflake MCP server"
+        type: exercise
+        lesson:   lessons/stage5/mcp_basics.html
+        exercise: exercises/stage5/mcp_server.py
+        original: originals/stage5/mcp_server.py
+        hints:    hints/stage5/mcp_server.md
+        quiz:     quiz/stage5.yaml
+        verifier: agent
+        agent_checks:
+          fixed: tests/stage5/test_mcp_server.py
+          live:
+            - call: "exercises.stage5.mcp_server:list_tool_names"
+              with: []
+              expect: {startswith: "describe_table, run_sql"}
+
+      - id: mcp_client
+        title: "An MCP client over stdio"
+        type: exercise
+        lesson:   lessons/stage5/mcp_basics.html
+        exercise: exercises/stage5/mcp_client.py
+        original: originals/stage5/mcp_client.py
+        hints:    hints/stage5/mcp_client.md
+        quiz:     quiz/stage5.yaml
+        verifier: agent
+        agent_checks:
+          fixed: tests/stage5/test_mcp_client.py
+          live:
+            - call: "exercises.stage5.mcp_client:count_orders_via_server"
+              with: []
+              expect: {contains: {text: "99"}}
+
+      - id: mcp_snowflake
+        title: "MCP in Claude Code, Cursor and Snowflake"
+        type: lesson
+        file: lessons/stage5/mcp_snowflake.html
+        quiz: quiz/stage5.yaml
+
+      - id: mcp_agent
+        title: "An agent with MCP tools"
+        type: exercise
+        lesson:   lessons/stage5/mcp_snowflake.html
+        exercise: exercises/stage5/mcp_agent.py
+        original: originals/stage5/mcp_agent.py
+        hints:    hints/stage5/mcp_agent.md
+        quiz:     quiz/stage5.yaml
+        verifier: agent
+        agent_checks:
+          fixed: tests/stage5/test_mcp_agent.py
+          live:
+            - call: "exercises.stage5.mcp_agent:run_agent"
+              with: [client]
+              args: ["How many rows are in LEARN_SNOWFLAKE.RAW.RAW_ORDERS?"]
+              expect:
+                contains: {answer: "99"}
+                equals: {stop: end_turn}

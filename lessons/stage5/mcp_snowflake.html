@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>MCP in Claude Code, Cursor and Snowflake</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>MCP in Claude Code, Cursor and Snowflake</h1>
+<p>Your <code>mcp_server.py</code> speaks MCP over stdio, so any MCP host can start it. This lesson plugs it into two hosts you may already use, then into your own agent loop, and compares it with the MCP server Snowflake runs for you.</p>
+<h2>Load your server in Claude Code</h2>
+<p>Claude Code reads stdio servers from a <code>.mcp.json</code> file at the root of a project: &ldquo;Check <code>.mcp.json</code> into version control so everyone on your team gets the same MCP tools and services&rdquo; (<a href="https://code.claude.com/docs/en/mcp">Claude Code MCP</a>). Put this one in the <code>ai-agents</code> folder, with your own path:</p>
+<pre><code class="language-json">{
+  &quot;mcpServers&quot;: {
+    &quot;learn-snowflake&quot;: {
+      &quot;type&quot;: &quot;stdio&quot;,
+      &quot;command&quot;: &quot;uv&quot;,
+      &quot;args&quot;: [&quot;run&quot;, &quot;--directory&quot;, &quot;/path/to/learn-data/ai-agents&quot;, &quot;python&quot;, &quot;exercises/stage5/mcp_server.py&quot;],
+      &quot;env&quot;: {&quot;SNOWFLAKE_CONNECTION&quot;: &quot;learn_svc&quot;}
+    }
+  }
+}
+</code></pre>
+<p><code>uv run --directory</code> runs the server with the course&rsquo;s virtual environment, from the course folder, so <code>mcp</code> and <code>snowflake-connector-python</code> are there. Or add the same server from the terminal; everything after <code>--</code> is the command that starts it:</p>
+<pre><code class="language-bash">claude mcp add --env SNOWFLAKE_CONNECTION=learn_svc --transport stdio --scope project learn-snowflake \
+  -- uv run --directory /path/to/learn-data/ai-agents python exercises/stage5/mcp_server.py
+</code></pre>
+<p>The docs note that <code>--env</code> must not sit right before the server name, which is why <code>--transport stdio</code> comes between them. Claude Code &ldquo;prompts for approval in interactive sessions before using project-scoped servers from <code>.mcp.json</code> files&rdquo;, so the first time you run <code>claude</code> in the folder it asks you. After that, <code>/mcp</code> lists <code>learn-snowflake</code> and its two tools, and asking &ldquo;how many rows are in RAW_ORDERS?&rdquo; calls <code>run_sql</code>.</p>
+<h2>Load your server in Cursor</h2>
+<p>Cursor reads the same <code>mcpServers</code> shape from <code>.cursor/mcp.json</code> in a project, or <code>~/.cursor/mcp.json</code> for every project (<a href="https://cursor.com/docs/context/mcp">Cursor MCP</a>). It also expands <code>${workspaceFolder}</code>, the folder that holds <code>.cursor/mcp.json</code>, so a project file needs no absolute path. With the <code>learn-data</code> repository open:</p>
+<pre><code class="language-json">{
+  &quot;mcpServers&quot;: {
+    &quot;learn-snowflake&quot;: {
+      &quot;type&quot;: &quot;stdio&quot;,
+      &quot;command&quot;: &quot;uv&quot;,
+      &quot;args&quot;: [&quot;run&quot;, &quot;--directory&quot;, &quot;${workspaceFolder}/ai-agents&quot;, &quot;python&quot;, &quot;exercises/stage5/mcp_server.py&quot;],
+      &quot;env&quot;: {&quot;SNOWFLAKE_CONNECTION&quot;: &quot;learn_svc&quot;}
+    }
+  }
+}
+</code></pre>
+<p>The server then shows up in Cursor&rsquo;s MCP settings, and the agent asks before it runs a tool unless you allow it.</p>
+<h3>No secrets in the config</h3>
+<p>Neither file holds a password, key or token. <code>SNOWFLAKE_CONNECTION</code> is only a name: the server looks up <code>[learn_svc]</code> in <code>~/.snowflake/connections.toml</code>, where the key-pair settings from the Snowflake course already live, outside any repository. <code>learn_svc</code> is the better choice for a server that runs unattended: the service user holds only <code>LEARN_READER</code>, so the role cannot be switched to anything stronger. If a server you use does need a secret, both hosts can read it from your environment instead of the file: Claude Code expands <code>${VAR}</code> in <code>.mcp.json</code>, and Cursor expands <code>${env:NAME}</code>.</p>
+<h2>Your own agent as a host</h2>
+<p>Claude Code and Cursor each do the same three things with a server&rsquo;s tools, and in <code>mcp_agent.py</code> you do them yourself:</p>
+<ol>
+<li>
+<p><strong>List and convert.</strong> <code>session.list_tools()</code> returns MCP tools. The Messages API wants Anthropic tools. The fields line up one to one:</p>
+<table>
+<thead>
+<tr>
+<th>MCP tool (Python)</th>
+<th>On the wire</th>
+<th>Anthropic tool</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tool.name</code></td>
+<td><code>name</code></td>
+<td><code>name</code></td>
+</tr>
+<tr>
+<td><code>tool.description</code></td>
+<td><code>description</code></td>
+<td><code>description</code></td>
+</tr>
+<tr>
+<td><code>tool.input_schema</code></td>
+<td><code>inputSchema</code></td>
+<td><code>input_schema</code></td>
+</tr>
+</tbody>
+</table>
+<p>Both use JSON Schema for the input, so the schema passes through unchanged. That is the whole conversion: the descriptions you wrote as docstrings in <code>mcp_server.py</code> are now what Claude reads.</p>
+</li>
+<li>
+<p><strong>Send every <code>tool_use</code> to the server.</strong> Where Stage 3&rsquo;s <code>run_tool</code> called a Python function, yours awaits <code>session.call_tool(block.name, block.input)</code> and puts the text of the result in a <code>tool_result</code>.</p>
+</li>
+<li>
+<p><strong>Map errors.</strong> When <code>result.is_error</code> is True, the <code>tool_result</code> gets <code>"is_error": True</code>. Your server already turned a blocked query, a Snowflake error or an unknown tool name into an error result with a readable message, so there is nothing to catch: Stage 3&rsquo;s error handling moved into the server.</p>
+</li>
+</ol>
+<p>Open one session and keep it for the whole run. Each new session starts a new server process, and each process opens its own Snowflake connection and runs <code>prepare</code> again; one session means one process, one connection and one set of session settings for every turn.</p>
+<p>The loop itself is Stage 3&rsquo;s: <code>max_tokens=1024</code>, <code>system=SYSTEM</code>, the tools from the server, the reply appended unchanged, all of a turn&rsquo;s results in one user message, and <code>max_turns</code> as the stop.</p>
+<h2>The Snowflake-managed MCP server</h2>
+<p>Snowflake also runs MCP servers for you. The docs call it the <strong>Snowflake-managed MCP server</strong>: it &ldquo;lets AI agents securely retrieve data from Snowflake accounts without needing to deploy separate infrastructure&rdquo; (<a href="https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-agents-mcp">Snowflake-managed MCP server</a>). You create it as an object with SQL and list its tools in a YAML specification:</p>
+<pre><code class="language-sql">CREATE MCP SERVER LEARN_SNOWFLAKE.WORK.SQL_MCP
+  FROM SPECIFICATION $$
+  tools:
+    - title: &quot;SQL Execution Tool&quot;
+      name: &quot;sql_exec_tool&quot;
+      type: &quot;SYSTEM_EXECUTE_SQL&quot;
+      description: &quot;Run read-only SQL on LEARN_SNOWFLAKE.&quot;
+      config:
+        read_only: true
+        query_timeout: 30
+  $$;
+</code></pre>
+<p>This course does not ask you to create one; the example only shows the shape. The tool types are Cortex Agents (<code>CORTEX_AGENT_RUN</code>), Cortex Search (<code>CORTEX_SEARCH_SERVICE_QUERY</code>), Cortex Analyst (<code>CORTEX_ANALYST_MESSAGE</code>), a coding agent, SQL execution (<code>SYSTEM_EXECUTE_SQL</code>) and UDFs or procedures (<code>GENERIC</code>). Clients connect over Streamable HTTP to <code>https://&lt;account_url&gt;/api/v2/databases/&lt;database&gt;/schemas/&lt;schema&gt;/mcp-servers/&lt;name&gt;</code>, signing in with Snowflake OAuth or sending a programmatic access token.</p>
+<p>It is a Cortex feature even for plain SQL: &ldquo;The SQL execution tool runs through the Cortex Agents API&rdquo;, so the role needs <code>USAGE</code> on the server and the <code>SNOWFLAKE.CORTEX_USER</code> or <code>SNOWFLAKE.CORTEX_AGENT_USER</code> database role, plus the usual privileges on the tables. The docs list no trial restriction, but they do list limits: MCP revision <code>2025-11-25</code>, tools only, at most 50 tools per server, responses truncated at 250 KB, and Cortex Agents rate limits for agent tools.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Your <code>mcp_server.py</code></th>
+<th>Snowflake-managed MCP server</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Runs</td>
+<td>On your machine, as a child process of the host</td>
+<td>Inside Snowflake</td>
+</tr>
+<tr>
+<td>Transport</td>
+<td>stdio</td>
+<td>Streamable HTTP</td>
+</tr>
+<tr>
+<td>Sign-in</td>
+<td>Your <code>connections.toml</code> entry</td>
+<td>Snowflake OAuth or a programmatic access token</td>
+</tr>
+<tr>
+<td>Read-only by</td>
+<td><code>check_sql</code> plus <code>LEARN_READER</code> with secondary roles <code>NONE</code></td>
+<td><code>read_only: true</code> plus the caller&rsquo;s role</td>
+</tr>
+<tr>
+<td>Tools</td>
+<td>Anything you write in Python</td>
+<td>The six tool types above</td>
+</tr>
+<tr>
+<td>Needs</td>
+<td>The <code>mcp</code> package</td>
+<td>Cortex database roles and an OAuth integration or a token with a network policy</td>
+</tr>
+<tr>
+<td>Who can use it</td>
+<td>Hosts on your machine</td>
+<td>Any MCP client that can reach your account and sign in</td>
+</tr>
+</tbody>
+</table>
+<p>The hand-built server is the right way to learn, and to add tools Snowflake does not offer. The managed one is the right way to share Snowflake with Claude, ChatGPT or Cursor across a team, because there is nothing to install or keep running and access is granted with roles.</p>
+<h2>Safety: the server enforces, the host asks</h2>
+<p>The same rule holds for both servers. A host may show a confirmation before each tool call, and that helps, but it is the host&rsquo;s choice and it can be switched off. Whatever must always hold belongs in the server and in Snowflake:</p>
+<ul>
+<li><strong>The guard is in the server.</strong> Your <code>run_sql</code> and <code>describe_table</code> run <code>check_sql</code> on every call, from every host. Snowflake&rsquo;s <code>read_only: true</code> does the same job for its SQL tool.</li>
+<li><strong>The role is the wall.</strong> Your server runs as <code>LEARN_READER</code> with secondary roles <code>NONE</code>. Snowflake&rsquo;s server runs &ldquo;with the caller&rsquo;s role&rdquo;, and the docs recommend leaving OAuth secondary roles off and keeping each tool&rsquo;s role least-privileged.</li>
+<li><strong>Hints are not controls.</strong> MCP tools can carry annotations such as <code>readOnlyHint</code>. The docs say plainly that &ldquo;tool annotations are client-facing hints, not security controls&rdquo;.</li>
+<li><strong>Results leave Snowflake.</strong> Whatever a tool returns goes to the host and, through it, to the model provider. A tool should return only what you are willing to send there.</li>
+<li><strong>Check servers you did not write.</strong> A server&rsquo;s tool descriptions go straight into the model&rsquo;s context. Snowflake warns that unverified servers can lead to &ldquo;tool poisoning or tool shadowing&rdquo;, where a description steers the model or a tool hides behind another&rsquo;s name.</li>
+</ul>
+<h2>What the check costs</h2>
+<p>The <code>mcp_agent</code> live check asks how many rows are in <code>RAW_ORDERS</code>. It usually takes 2 or 3 calls: one <code>run_sql</code>, sometimes a <code>describe_table</code> first, then the answer. The tool list now comes from your server, with its docstrings as descriptions, so it is about the same size as Stage 4&rsquo;s <code>TOOLS</code>. Say 3 calls with 4,000 input tokens between them and 900 output tokens, thinking included. At the Claude Haiku 5.5 prices in the course README ($0.10 per million input tokens, $0.50 per million output tokens), that is 4,000 x $0.10 / 1,000,000 = $0.0004 for input plus 900 x $0.50 / 1,000,000 = $0.00045 for output: under $0.001 per live check, or about 1,100 checks for one dollar. Each run also starts your server, which opens one Snowflake connection, runs <code>prepare</code> and the <code>COUNT(*)</code>: a few seconds of <code>LEARN_WH</code> from your trial credits.</p>
+<h2>Common pitfalls</h2>
+<ul>
+<li><strong>One session per tool call.</strong> Opening a session inside the loop starts a new server and a new Snowflake connection every turn. Open it once around the loop.</li>
+<li><strong>Dropping <code>is_error</code>.</strong> A blocked query sent back as a normal result looks like data to Claude. Copy the flag across.</li>
+<li><strong>Reading <code>tool.inputSchema</code> in Python.</strong> The Python attribute is <code>input_schema</code>; <code>inputSchema</code> is the JSON name.</li>
+<li><strong>Putting a secret in <code>.mcp.json</code>.</strong> The file is meant to be committed. Use a connection name, or <code>${VAR}</code> / <code>${env:NAME}</code> for anything secret.</li>
+<li><strong>Trusting the host&rsquo;s prompt.</strong> Approval in the host is a convenience. The guard in the server and the role in Snowflake are the controls.</li>
+</ul>
+<h2>Walkthrough</h2>
+<ol>
+<li>Open <code>exercises/stage5/mcp_agent.py</code>. <code>SYSTEM</code>, <code>DEFAULT_SERVER</code> (your <code>mcp_server.py</code>, next to this file) and <code>open_session</code> are ready-made. Write <code>to_anthropic_tool</code>, then <code>run_tool</code>, then <code>run_agent</code>. Press <code>v</code>. The fixed check swaps <code>open_session</code> for a small server connected in memory and checks the tool conversion, the error mapping, one session per run and the Stage 3 loop rules.</li>
+<li>The live check calls Claude and starts your real server, which opens Snowflake. If it fails with a Snowflake error, finish <code>mcp_server</code> and <code>mcp_client</code> first. If the answer has no 99 in it, Claude worded it differently; press <code>v</code> again.</li>
+<li>Optional: add the <code>.mcp.json</code> or <code>.cursor/mcp.json</code> block above, open Claude Code or Cursor, and ask the same question. Then look for <code>QUERY_TAG = 'learn-mcp'</code> in query history to see what the host ran.</li>
+</ol>
+<link rel="stylesheet" href="../../../assets/ask.css">
+<script src="../../../assets/ask.js"></script>
+</body>
+</html>
