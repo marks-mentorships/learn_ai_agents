@@ -14,6 +14,8 @@ If a string, name or block comment is never closed, block the query. Then the qu
 allowed only if:
 - something is left: an empty query is blocked
 - splitting on ; gives exactly one statement (one trailing ; is fine, two are not)
+- there is no ->> left: Snowflake's pipe operator runs the statement after it, so
+  SELECT 1 ->> REMOVE @s is two statements
 - its first word is in ALLOWED_FIRST_WORDS
 - no whole word is in BLOCKED_WORDS: UPDATE is blocked, updated_at is not
 Compare words without regard to case. The reason names the rule broken, with one of

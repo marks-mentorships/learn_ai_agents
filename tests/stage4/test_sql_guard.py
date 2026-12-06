@@ -48,6 +48,9 @@ BLOCKED = [
     ("SELECT 1 // a Snowflake comment '\n; DROP TABLE x; --'", "statement"),
     ("SELECT 'a\\' , ' ; DROP TABLE x; --'", "statement"),
     ("SELECT $$'$$; DROP TABLE x; --'", "statement"),
+    ("SELECT 1 ->> COMMENT ON TABLE t IS 'x'", "statement"),
+    ("SHOW STAGES ->> REMOVE @s", "statement"),
+    ("SELECT 1 ->> SET x = 1", "statement"),
     ("SELECT a$$b FROM t; DROP TABLE x; --$$", "statement"),
 ]
 

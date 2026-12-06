@@ -73,6 +73,7 @@ The first idea is `re.search(r"\b(DELETE|DROP|...)\b", sql)`. Here is what that 
 | `SELECT 'drop table x'` | A read: the words are inside a string | Blocked |
 | `SELECT "DROP" FROM t` | A read of a column named `DROP` | Blocked |
 | `SELECT 1; DROP TABLE x` | Two statements, the second a write | Blocked, by luck |
+| `SHOW STAGES ->> REMOVE @s` | Two statements: the pipe operator runs the second | Allowed: `REMOVE` is not on a list of write words, and there is no `;` to split on |
 | `/* hi */ DELETE FROM t` | A write behind a comment | A check on the first word alone says `/*`, not `DELETE` |
 | `SELECT 1 // '` + new line + `; DROP TABLE x; --'` | A read, then a write | A guard that skips strings but not `//` comments sees one long string and allows it |
 
@@ -83,11 +84,11 @@ The last row is the dangerous one. To be safe, the guard has to read the SQL the
 - **Dollar-quoted strings.** `$$ ... $$` holds anything except `$$` ([dollar-quoted string constants](https://docs.snowflake.com/en/sql-reference/data-types-text#dollar-quoted-string-constants)). `a$$b` is a legal column name, so `$$` right after a letter, digit, `_` or `$` does not start a string.
 - **Double-quoted names.** `"DROP"` is a name, not a keyword.
 
-If any of these is never closed, the query is blocked. Then, on what is left, it splits on `;`, checks the first word and looks for blocked words as whole words, so `updated_at` passes and `UPDATE` does not.
+If any of these is never closed, the query is blocked. Then, on what is left, it blocks any `->>`, Snowflake's pipe operator, which runs the statement after it ([flow operators](https://docs.snowflake.com/en/sql-reference/operators-flow)), splits on `;`, checks the first word and looks for blocked words as whole words, so `updated_at` passes and `UPDATE` does not.
 
 Notice the direction of every choice. When the guard is unsure, it blocks. A query blocked by mistake costs one turn: Claude reads the reason and rewrites it. A write let through by mistake costs the table. `GET` is a blocked word because it is a stage command, so `SELECT GET(v, 'a')` is blocked too, and that is an acceptable price.
 
-Even so, this guard is a second layer. It is about 60 lines of hand-written parsing, and Snowflake's SQL is large. The role is what you rely on.
+Even so, this guard is a second layer. It is about 60 lines of hand-written parsing, and Snowflake's SQL is large. Some things it cannot judge at all: `SELECT SYSTEM$...` calls a system function, and some of those functions change things, such as cancelling a query or a pipe, yet the statement starts with `SELECT` and holds no blocked word. Only the privileges of the role decide what such a call may do. The role is what you rely on.
 
 ## What the checks cost
 

@@ -162,6 +162,8 @@ def check_sql(sql: str) -> tuple[bool, str]:
         return False, "unterminated string, quoted name or comment: every ', \", $$ and /* must be closed"
     if not text.strip():
         return False, "empty: there is no SQL statement to run"
+    if "->>" in text:
+        return False, "only one statement is allowed: the pipe operator ->> runs another statement"
     parts = text.split(";")
     if not parts[-1].strip():
         parts.pop()

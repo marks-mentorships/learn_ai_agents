@@ -19,7 +19,7 @@ questions:
     type: multiple_choice
     prompt: "Why does check_sql remove strings and comments before it looks for blocked words?"
     options:
-      a: "So SELECT 'drop table x' passes, and so a ; or DROP hidden from Snowflake inside a comment cannot hide from the guard either"
+      a: "So SELECT 'drop table x' passes, and so the contents of a comment neither block the query nor hide real code from the guard"
       b: "Snowflake does not allow string literals or comments in queries that run under a read-only role such as LEARN_READER"
       c: "It makes the regular expression shorter"
       d: "Comments are billed as extra tokens"

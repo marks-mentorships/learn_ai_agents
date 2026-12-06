@@ -60,7 +60,7 @@ if tokens &gt; max_total_tokens:
 </code></pre>
 <p>The loop goes on. Claude can then say what it wanted to run and why, and the person can rephrase the question.</p>
 <p><code>describe_table</code> is not gated. It reads column names, it is cheap, and asking about it would train the person to press <code>y</code> without reading. Gate what matters, not everything.</p>
-<p>You have seen this pattern already. Claude Code asks before it runs a shell command it has no rule for, and shows the command with &ldquo;This command requires approval&rdquo; (<a href="https://code.claude.com/docs/en/permissions">Claude Code permissions</a>). Cursor&rsquo;s agent also asks before running a terminal command you have not allowed. The reason is the same as here: the model chose the command, and a person who can read it is the last check before it runs.</p>
+<p>You have seen this pattern already. In Claude Code, Bash commands need your approval, except a built-in set of read-only commands (<a href="https://code.claude.com/docs/en/permissions">Claude Code permissions</a>). Cursor&rsquo;s agent also asks before running a terminal command you have not allowed. The reason is the same as here: the model chose the command, and a person who can read it is the last check before it runs.</p>
 <h2>Putting it together</h2>
 <p>A careful agent uses every layer from this stage:</p>
 <ol>

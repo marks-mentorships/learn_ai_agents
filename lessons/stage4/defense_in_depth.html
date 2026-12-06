@@ -109,6 +109,11 @@ ORDER BY start_time DESC;
 <td>Blocked, by luck</td>
 </tr>
 <tr>
+<td><code>SHOW STAGES -&gt;&gt; REMOVE @s</code></td>
+<td>Two statements: the pipe operator runs the second</td>
+<td>Allowed: <code>REMOVE</code> is not on a list of write words, and there is no <code>;</code> to split on</td>
+</tr>
+<tr>
 <td><code>/* hi */ DELETE FROM t</code></td>
 <td>A write behind a comment</td>
 <td>A check on the first word alone says <code>/*</code>, not <code>DELETE</code></td>
@@ -127,9 +132,9 @@ ORDER BY start_time DESC;
 <li><strong>Dollar-quoted strings.</strong> <code>$$ ... $$</code> holds anything except <code>$$</code> (<a href="https://docs.snowflake.com/en/sql-reference/data-types-text#dollar-quoted-string-constants">dollar-quoted string constants</a>). <code>a$$b</code> is a legal column name, so <code>$$</code> right after a letter, digit, <code>_</code> or <code>$</code> does not start a string.</li>
 <li><strong>Double-quoted names.</strong> <code>"DROP"</code> is a name, not a keyword.</li>
 </ul>
-<p>If any of these is never closed, the query is blocked. Then, on what is left, it splits on <code>;</code>, checks the first word and looks for blocked words as whole words, so <code>updated_at</code> passes and <code>UPDATE</code> does not.</p>
+<p>If any of these is never closed, the query is blocked. Then, on what is left, it blocks any <code>-&gt;&gt;</code>, Snowflake&rsquo;s pipe operator, which runs the statement after it (<a href="https://docs.snowflake.com/en/sql-reference/operators-flow">flow operators</a>), splits on <code>;</code>, checks the first word and looks for blocked words as whole words, so <code>updated_at</code> passes and <code>UPDATE</code> does not.</p>
 <p>Notice the direction of every choice. When the guard is unsure, it blocks. A query blocked by mistake costs one turn: Claude reads the reason and rewrites it. A write let through by mistake costs the table. <code>GET</code> is a blocked word because it is a stage command, so <code>SELECT GET(v, 'a')</code> is blocked too, and that is an acceptable price.</p>
-<p>Even so, this guard is a second layer. It is about 60 lines of hand-written parsing, and Snowflake&rsquo;s SQL is large. The role is what you rely on.</p>
+<p>Even so, this guard is a second layer. It is about 60 lines of hand-written parsing, and Snowflake&rsquo;s SQL is large. Some things it cannot judge at all: <code>SELECT SYSTEM$...</code> calls a system function, and some of those functions change things, such as cancelling a query or a pipe, yet the statement starts with <code>SELECT</code> and holds no blocked word. Only the privileges of the role decide what such a call may do. The role is what you rely on.</p>
 <h2>What the checks cost</h2>
 <p>Neither live check calls Claude, so neither costs anything on your Anthropic account. <code>sql_guard</code> opens a Snowflake connection and sends nothing: the <code>DELETE</code> is blocked before <code>conn</code> is touched. <code>session_guard</code> runs four settings, a <code>SELECT</code> of two context functions and a <code>SHOW</code>, which use next to no warehouse time from your trial credits.</p>
 <h2>Common pitfalls</h2>

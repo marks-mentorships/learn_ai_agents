@@ -29,6 +29,8 @@ if not parts[-1].strip():
 # now exactly one part, and it is not blank
 ```
 
+The pipe operator `->>` also chains statements: `SHOW STAGES ->> REMOVE @s` runs the `REMOVE`. Once comments and strings are gone, any `->>` that is left means more than one statement, so block it before you split.
+
 ## Hint 3
 
 ```python
@@ -82,6 +84,8 @@ def check_sql(sql: str) -> tuple[bool, str]:
         return False, "unterminated string, quoted name or comment: every ', \", $$ and /* must be closed"
     if not text.strip():
         return False, "empty: there is no SQL statement to run"
+    if "->>" in text:
+        return False, "only one statement is allowed: the pipe operator ->> runs another statement"
     parts = text.split(";")
     if not parts[-1].strip():
         parts.pop()

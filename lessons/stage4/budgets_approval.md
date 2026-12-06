@@ -77,7 +77,7 @@ The loop goes on. Claude can then say what it wanted to run and why, and the per
 
 `describe_table` is not gated. It reads column names, it is cheap, and asking about it would train the person to press `y` without reading. Gate what matters, not everything.
 
-You have seen this pattern already. Claude Code asks before it runs a shell command it has no rule for, and shows the command with "This command requires approval" ([Claude Code permissions](https://code.claude.com/docs/en/permissions)). Cursor's agent also asks before running a terminal command you have not allowed. The reason is the same as here: the model chose the command, and a person who can read it is the last check before it runs.
+You have seen this pattern already. In Claude Code, Bash commands need your approval, except a built-in set of read-only commands ([Claude Code permissions](https://code.claude.com/docs/en/permissions)). Cursor's agent also asks before running a terminal command you have not allowed. The reason is the same as here: the model chose the command, and a person who can read it is the last check before it runs.
 
 ## Putting it together
 

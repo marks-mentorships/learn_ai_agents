@@ -135,6 +135,19 @@ def test_reaching_the_budget_exactly_is_not_over(fake_client, fake_conn):
     assert result.get("stop") == "end_turn" and result.get("tokens") == 240, "Stop only when the total is over the budget (>), not equal."
 
 
+
+def test_a_finished_answer_over_budget_still_ends_on_its_stop_reason(fake_client, fake_conn):
+    client = fake_client([
+        tool_response("run_sql", {"sql": COUNT_SQL}, input_tokens=100, output_tokens=20),
+        text_response("LEARN_SNOWFLAKE.RAW.RAW_ORDERS has 99 rows.", input_tokens=500, output_tokens=50),
+    ])
+    result = _run_agent(client, fake_conn(RESULTS), max_total_tokens=300)
+    print(f"OUTPUT: result {result!r}", flush=True)
+    assert result.get("stop") == "end_turn" and result.get("tokens") == 670, (
+        "Check stop_reason before the budget: once Claude has answered, there is nothing left to save."
+    )
+    assert "99" in (result.get("answer") or ""), "Return the answer Claude gave."
+
 def test_blocked_query_goes_back_to_claude(fake_client, fake_conn):
     client = fake_client([
         tool_response("run_sql", {"sql": "DELETE FROM LEARN_SNOWFLAKE.RAW.RAW_ORDERS"}, tool_id="toolu_del"),
