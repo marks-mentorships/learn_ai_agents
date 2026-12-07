@@ -719,6 +719,41 @@ def test_contains_failure_message_shows_what_was_found():
     assert "profit" in message and "Total Revenue" in message
 
 
+def test_at_least_passes_when_equal_or_more():
+    from decimal import Decimal
+
+    from verifier.agent import _check_expectation
+
+    assert _check_expectation({"rows": 5}, {"at_least": {"rows": 5}}) == (True, "")
+    assert _check_expectation({"rows": 7.5, "n": Decimal("3")}, {"at_least": {"rows": 7, "n": 2}})[0]
+    assert _check_expectation({"rows": 5, "tool": "x"}, {"at_least": {"rows": 1}, "equals": {"tool": "x"}})[0]
+
+
+def test_at_least_fails_with_actual_value():
+    from verifier.agent import _check_expectation
+
+    passed, message = _check_expectation({"a": 9, "rows": 2}, {"at_least": {"a": 1, "rows": 3}})
+    assert not passed
+    assert message == "expected rows >= 3, got 2"
+
+
+def test_at_least_rejects_bool_and_missing():
+    from verifier.agent import _check_expectation
+
+    assert _check_expectation({"ok": True}, {"at_least": {"ok": 1}}) == (False, "expected ok >= 1, got True")
+    assert _check_expectation({"rows": "9"}, {"at_least": {"rows": 1}}) == (False, "expected rows >= 1, got '9'")
+    assert _check_expectation({"a": 1}, {"at_least": {"rows": 1}}) == (False, "expected rows >= 1, got '<missing>'")
+
+
+@pytest.mark.parametrize("result_value", ["5", [5], 5])
+def test_at_least_needs_a_dict(result_value):
+    from verifier.agent import _check_expectation
+
+    passed, message = _check_expectation(result_value, {"at_least": {"rows": 1}})
+    assert not passed
+    assert "expected a dict" in message
+
+
 def test_fake_conn_behaves_like_a_cursor(fake_conn):
     boom = RuntimeError("table does not exist")
     conn = fake_conn({

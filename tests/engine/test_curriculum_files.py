@@ -4,7 +4,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 PATH_KEYS = ("file", "lesson", "exercise", "original", "hints", "quiz")
-EXPECTATIONS = {"non_empty", "startswith", "keys", "equals", "contains"}
+EXPECTATIONS = {"non_empty", "startswith", "keys", "equals", "contains", "at_least"}
 FIXED_ONLY = {"stop_conditions", "human_approval"}
 
 
