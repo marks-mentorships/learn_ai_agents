@@ -4,17 +4,11 @@ An interactive, rustlings-style CLI for working with AI agents on data. You read
 
 ## Before you start
 
-Take the Snowflake course first. Stage 0 of that course sets up a Snowflake trial account and a connection named `learn`. This course reuses both later on, and the Cortex Code lesson uses the same connection.
+This course queries Snowflake, so you need a Snowflake account with a connection named `learn`, the tables `RAW_CUSTOMERS`, `RAW_ORDERS` and `RAW_PAYMENTS` in `LEARN_SNOWFLAKE.RAW`, the warehouse `LEARN_WH` and the read-only role `LEARN_READER`. If you did the [Snowflake course](https://github.com/marks-mentorships/learn_snowflake) you already have these objects. Otherwise open a free trial and run `uv run ai-agents-learn setup` once from this folder: see [Setup](#setup).
 
-Stages 2 and 3 also need Stage 3 of the Snowflake course: the tables `RAW_CUSTOMERS`, `RAW_ORDERS` and `RAW_PAYMENTS` loaded in `LEARN_SNOWFLAKE.RAW`. If you skipped it or your trial was reset, run this from the `snowflake` folder to get there:
+Stage 4 needs `LEARN_READER`, granted to `LEARN_ROLE`. Stages 2 and 3 need only the tables. The Cortex Code lesson uses the same `learn` connection.
 
-```bash
-uv run snowflake-learn catch-up 3
-```
-
-Stage 4 also needs Stage 2 of the Snowflake course: the read-only role `LEARN_READER`, granted to `LEARN_ROLE`. `catch-up 3` runs Stages 0 to 3, so the same command creates it.
-
-Stage 5 builds on Stage 4. Its MCP server ships with the Stage 4 guard `check_sql` and the session settings from `prepare` ready-made: `USE ROLE LEARN_READER`, `USE SECONDARY ROLES NONE`, `USE WAREHOUSE LEARN_WH`, the 30-second timeout and a query tag, now `learn-mcp`. Finish Stage 4 first. The Snowflake objects are the same as Stage 4's, so `catch-up 3` covers them too.
+Stage 5 builds on Stage 4. Its MCP server ships with the Stage 4 guard `check_sql` and the session settings from `prepare` ready-made: `USE ROLE LEARN_READER`, `USE SECONDARY ROLES NONE`, `USE WAREHOUSE LEARN_WH`, the 30-second timeout and a query tag, now `learn-mcp`. Finish Stage 4 first. The Snowflake objects are the same as Stage 4's.
 
 You should already be comfortable with:
 
@@ -29,9 +23,9 @@ You also need an Anthropic API key from the [Claude Console](https://platform.cl
 - [uv](https://docs.astral.sh/uv/getting-started/installation/)
 - Python 3.11 or later
 - An Anthropic API key
-- The Snowflake course's trial account and `learn` connection
-- For Stages 2 and 3: the Snowflake course's Stage 3 tables in `LEARN_SNOWFLAKE.RAW`
-- For Stage 4: those tables and the Snowflake course's Stage 2 role `LEARN_READER`
+- A Snowflake trial account with a `learn` connection (from the Snowflake course, or [Setup](#setup))
+- For Stages 2 and 3: the tables in `LEARN_SNOWFLAKE.RAW` (the Snowflake course has them, or `uv run ai-agents-learn setup` creates them)
+- For Stage 4: those tables and the role `LEARN_READER` (same two ways)
 - For Stage 5: the same as Stage 4, with Stage 4 of this course done
 - [VSCode](https://code.visualstudio.com/) (recommended editor)
 
@@ -148,21 +142,21 @@ From Stage 2 on, the live check of an exercise can make more than one call, and 
 | `mcp_client` | Starts your `mcp_server.py` as a process, which opens Snowflake: the five `prepare` settings, two read-backs and one `COUNT(*)` on `RAW_ORDERS`. No Anthropic call |
 | `mcp_agent` | A loop of usually 2 or 3 Anthropic calls, with tools from your `mcp_server.py` started as a process, which runs the same settings and a `COUNT(*)` on Snowflake |
 
-The checks that touch Snowflake connect with the `[learn]` connection from the Snowflake course, or the one named in `SNOWFLAKE_CONNECTION`, and run on the warehouse in that connection. Those queries use warehouse credits from your Snowflake trial, as in the Snowflake course.
+The checks that touch Snowflake connect with the `[learn]` connection, or the one named in `SNOWFLAKE_CONNECTION`, and run on the warehouse in that connection. Those queries use warehouse credits from your Snowflake trial, as in the Snowflake course.
 
-The agent checks run SQL that Claude wrote. Over `[learn]`, that SQL runs as your own login, which on a trial is an admin. Once you finish Stage 2 of the Snowflake course, you can point the checks at the read-only service user instead. Add this line to `ai-agents/.env`:
+The agent checks run SQL that Claude wrote. Over `[learn]`, that SQL runs as your own login, which on a trial is an admin. If you create the optional read-only service user `LEARN_SVC`, you can point the checks at it instead. `setup` does not create `LEARN_SVC`; follow the lesson "Service users and key pairs" in the [Snowflake course](https://github.com/marks-mentorships/learn_snowflake). Then add this line to `.env` in the course folder:
 
 ```bash
 SNOWFLAKE_CONNECTION=learn_svc
 ```
 
-Every live check only needs `SELECT`, `DESCRIBE` and `SHOW` on `LEARN_SNOWFLAKE.RAW`, and `LEARN_READER` has what they need: `USAGE` on the `LEARN_SNOWFLAKE` database, the `RAW` schema and the `LEARN_WH` warehouse, and `SELECT` on future tables in `RAW`, which covers the tables Stage 3 creates. After Stage 8 of the Snowflake course, `LEARN_READER` can also read `LEARN_SNOWFLAKE.WORK.CUSTOMERS_PII`, with emails masked, and `ORDERS_GOV`, where the row access policy shows it 67 rows; it stays read-only, and no AI agents check depends on either table. The `[learn_svc]` block in the Snowflake README already sets `role = "LEARN_READER"` and `warehouse = "LEARN_WH"`. After `snowflake-learn reset` or on a new trial, `catch-up` creates `LEARN_SVC` without a public key, so run the `service_user` exercise again to set it before the next check.
+Every live check only needs `SELECT`, `DESCRIBE` and `SHOW` on `LEARN_SNOWFLAKE.RAW`, and `LEARN_READER` has what they need: `USAGE` on the `LEARN_SNOWFLAKE` database, the `RAW` schema and the `LEARN_WH` warehouse, and `SELECT` on future tables in `RAW`, which covers tables created later. After Stage 8 of the Snowflake course, `LEARN_READER` can also read `LEARN_SNOWFLAKE.WORK.CUSTOMERS_PII`, with emails masked, and `ORDERS_GOV`, where the row access policy shows it 67 rows; it stays read-only, and no AI agents check depends on either table. The `[learn_svc]` block in that lesson sets `role = "LEARN_READER"` and `warehouse = "LEARN_WH"`.
 
 `session_guard` switches to `LEARN_READER` itself, so it passes over `[learn]` as well as `[learn_svc]`: your trial login holds `ACCOUNTADMIN`, which inherits `SYSADMIN`, which holds `LEARN_ROLE`, which holds `LEARN_READER`. It also runs `USE SECONDARY ROLES NONE`, because `USE ROLE` changes only the primary role, and your secondary roles, `ALL` by default, would still let `ACCOUNTADMIN` authorize a `DELETE` or `DROP`. `[learn_svc]` is still the safer choice for an agent, because that user has no other role to switch back to.
 
 In Stage 5, the `mcp_client` and `mcp_agent` checks do not connect to Snowflake themselves. They start your `mcp_server.py` as a child process over stdio and pass it your environment, so the server reads `SNOWFLAKE_CONNECTION` (or falls back to `[learn]`), opens its own connection on the first tool call and runs `prepare`. Like `session_guard`, it switches to `LEARN_READER` with secondary roles `NONE` itself, so both checks pass over `[learn]` and `[learn_svc]`. The `mcp_server` check never starts a process and never touches Snowflake.
 
-If `[learn]` uses MFA, each check that touches Snowflake opens a new connection and can ask for an MFA approval. Token caching avoids that: keep `authenticator = "username_password_mfa"` in `[learn]`, as the Snowflake course sets up. In `connections.toml`, `client_request_mfa_token = true` asks the connector to cache the MFA token. From connector version 5 it is a deprecated alias of `client_store_temporary_credential`, which is already `true` by default. Caching also needs the account setting `ALTER ACCOUNT SET ALLOW_CLIENT_MFA_CACHING = TRUE;`. Stage 0 of the Snowflake course runs it by hand, and `catch-up` does not, so run it again on a new trial ([Python connector parameters](https://docs.snowflake.com/en/developer-guide/python-connector/python-connector-api), [MFA token caching](https://docs.snowflake.com/en/user-guide/security-mfa)).
+If `[learn]` uses MFA, each check that touches Snowflake opens a new connection and can ask for an MFA approval. Token caching avoids that: keep `authenticator = "username_password_mfa"` in `[learn]`, as in the `[learn]` block under [Setup](#setup). In `connections.toml`, `client_request_mfa_token = true` asks the connector to cache the MFA token. From connector version 5 it is a deprecated alias of `client_store_temporary_credential`, which is already `true` by default. Caching also needs the account setting `ALTER ACCOUNT SET ALLOW_CLIENT_MFA_CACHING = TRUE;`. Stage 0 of the Snowflake course runs it by hand, and `setup` does not, so run it yourself on a new trial ([Python connector parameters](https://docs.snowflake.com/en/developer-guide/python-connector/python-connector-api), [MFA token caching](https://docs.snowflake.com/en/user-guide/security-mfa)).
 
 ## Stages
 

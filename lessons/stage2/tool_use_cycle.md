@@ -1,6 +1,6 @@
 # The tool use cycle
 
-> **Before you start.** Like the rest of this stage, this lesson needs `LEARN_SNOWFLAKE.RAW.RAW_ORDERS` from Stage 3 of the Snowflake course (or `uv run snowflake-learn catch-up 3`, run from the `snowflake` folder) and the `[learn]` connection.
+> **Before you start.** Like the rest of this stage, this lesson needs `LEARN_SNOWFLAKE.RAW.RAW_ORDERS` and the `[learn]` connection. If you did the Snowflake course you already have the table. Otherwise run `uv run ai-agents-learn setup` once from the course folder.
 
 In the last lesson Claude picked a tool and you stopped there. An agent goes one step further: it runs the tool, hands the result back, and lets Claude answer with real data. That is one round trip, and every agent is built from them.
 

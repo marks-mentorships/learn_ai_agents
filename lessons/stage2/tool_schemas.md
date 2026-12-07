@@ -1,6 +1,6 @@
 # Tools Claude can call
 
-> **Before you start.** This stage queries `LEARN_SNOWFLAKE.RAW.RAW_ORDERS`, so it needs Stage 3 of the Snowflake course done. If you skipped it or your trial was reset, run `uv run snowflake-learn catch-up 3` from the `snowflake` folder. The checker connects with the `[learn]` connection from the Snowflake course, or the one named in `SNOWFLAKE_CONNECTION`.
+> **Before you start.** This stage queries `LEARN_SNOWFLAKE.RAW.RAW_ORDERS`, which the Snowflake course creates in its Stage 3. If you did that course you already have it. Otherwise run `uv run ai-agents-learn setup` once from the course folder. The checker connects with the `[learn]` connection, or the one named in `SNOWFLAKE_CONNECTION`.
 
 In Stage 1 you used a tool only for its shape: Claude filled in `record_question` and you kept the input. Now the tools do real work. A tool has two halves:
 

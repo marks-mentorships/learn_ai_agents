@@ -1,6 +1,6 @@
 # Errors and recovery
 
-> **Before you start.** This lesson queries `LEARN_SNOWFLAKE.RAW` from Stage 3 of the Snowflake course (or `uv run snowflake-learn catch-up 3`, run from the `snowflake` folder) over the `[learn]` connection.
+> **Before you start.** This lesson queries `LEARN_SNOWFLAKE.RAW` over the `[learn]` connection. If you did the Snowflake course you already have its tables. Otherwise run `uv run ai-agents-learn setup` once from the course folder.
 
 Claude writes SQL, and some of it will be wrong. It guesses a table name, misspells a column, or leaves out an input. In your `agent_loop` solution any of these raises inside the tool call, the exception climbs out of the loop, and the whole run dies. The user gets a traceback instead of an answer.
 
