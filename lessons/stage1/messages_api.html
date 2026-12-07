@@ -14,7 +14,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 <h1>The Messages API</h1>
 <p>Every agent in this course is built on one call: <code>client.messages.create</code>. You send a list of messages. Claude sends back one reply. Everything else, tools and loops included, is built on top of this call.</p>
 <h2>Set up</h2>
-<p>The course reads your key from <code>ai-agents/.env</code>. Copy <code>.env.example</code> to <code>.env</code> and fill it in:</p>
+<p>The course reads your key from <code>.env</code> in the course folder. Copy <code>.env.example</code> to <code>.env</code> and fill it in:</p>
 <pre><code>ANTHROPIC_API_KEY=sk-ant-...
 AGENT_MODEL=claude-haiku-5-5
 </code></pre>
@@ -92,7 +92,5 @@ reply = client.messages.create(
 <li>Open <code>exercises/stage1/system_prompt.py</code>. Write <code>SYSTEM</code> and <code>ask_analyst</code>. Press <code>v</code>.</li>
 </ol>
 <p>The checker first runs your function with a fake client, which costs nothing. Only when that passes does it make one real call to Claude.</p>
-<link rel="stylesheet" href="../../../assets/ask.css">
-<script src="../../../assets/ask.js"></script>
 </body>
 </html>

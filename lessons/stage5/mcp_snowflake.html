@@ -14,13 +14,13 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 <h1>MCP in Claude Code, Cursor and Snowflake</h1>
 <p>Your <code>mcp_server.py</code> speaks MCP over stdio, so any MCP host can start it. This lesson plugs it into two hosts you may already use, then into your own agent loop, and compares it with the MCP server Snowflake runs for you.</p>
 <h2>Load your server in Claude Code</h2>
-<p>Claude Code reads stdio servers from a <code>.mcp.json</code> file at the root of a project: &ldquo;Check <code>.mcp.json</code> into version control so everyone on your team gets the same MCP tools and services&rdquo; (<a href="https://code.claude.com/docs/en/mcp">Claude Code MCP</a>). Put this one in the <code>ai-agents</code> folder, with your own path:</p>
+<p>Claude Code reads stdio servers from a <code>.mcp.json</code> file at the root of a project: &ldquo;Check <code>.mcp.json</code> into version control so everyone on your team gets the same MCP tools and services&rdquo; (<a href="https://code.claude.com/docs/en/mcp">Claude Code MCP</a>). Put this one in the course folder, with your own path:</p>
 <pre><code class="language-json">{
   &quot;mcpServers&quot;: {
     &quot;learn-snowflake&quot;: {
       &quot;type&quot;: &quot;stdio&quot;,
       &quot;command&quot;: &quot;uv&quot;,
-      &quot;args&quot;: [&quot;run&quot;, &quot;--directory&quot;, &quot;/path/to/learn-data/ai-agents&quot;, &quot;python&quot;, &quot;exercises/stage5/mcp_server.py&quot;],
+      &quot;args&quot;: [&quot;run&quot;, &quot;--directory&quot;, &quot;/path/to/learn_ai_agents&quot;, &quot;python&quot;, &quot;exercises/stage5/mcp_server.py&quot;],
       &quot;env&quot;: {&quot;SNOWFLAKE_CONNECTION&quot;: &quot;learn_svc&quot;}
     }
   }
@@ -28,17 +28,17 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 </code></pre>
 <p><code>uv run --directory</code> runs the server with the course&rsquo;s virtual environment, from the course folder, so <code>mcp</code> and <code>snowflake-connector-python</code> are there. Or add the same server from the terminal; everything after <code>--</code> is the command that starts it:</p>
 <pre><code class="language-bash">claude mcp add --env SNOWFLAKE_CONNECTION=learn_svc --transport stdio --scope project learn-snowflake \
-  -- uv run --directory /path/to/learn-data/ai-agents python exercises/stage5/mcp_server.py
+  -- uv run --directory /path/to/learn_ai_agents python exercises/stage5/mcp_server.py
 </code></pre>
 <p>The docs note that <code>--env</code> must not sit right before the server name, which is why <code>--transport stdio</code> comes between them. Claude Code &ldquo;prompts for approval in interactive sessions before using project-scoped servers from <code>.mcp.json</code> files&rdquo;, so the first time you run <code>claude</code> in the folder it asks you. After that, <code>/mcp</code> lists <code>learn-snowflake</code> and its two tools, and asking &ldquo;how many rows are in RAW_ORDERS?&rdquo; calls <code>run_sql</code>.</p>
 <h2>Load your server in Cursor</h2>
-<p>Cursor reads the same <code>mcpServers</code> shape from <code>.cursor/mcp.json</code> in a project, or <code>~/.cursor/mcp.json</code> for every project (<a href="https://cursor.com/docs/context/mcp">Cursor MCP</a>). It also expands <code>${workspaceFolder}</code>, the folder that holds <code>.cursor/mcp.json</code>, so a project file needs no absolute path. With the <code>learn-data</code> repository open:</p>
+<p>Cursor reads the same <code>mcpServers</code> shape from <code>.cursor/mcp.json</code> in a project, or <code>~/.cursor/mcp.json</code> for every project (<a href="https://cursor.com/docs/context/mcp">Cursor MCP</a>). It also expands <code>${workspaceFolder}</code>, the folder that holds <code>.cursor/mcp.json</code>, so a project file needs no absolute path. With the <code>learn_ai_agents</code> folder open:</p>
 <pre><code class="language-json">{
   &quot;mcpServers&quot;: {
     &quot;learn-snowflake&quot;: {
       &quot;type&quot;: &quot;stdio&quot;,
       &quot;command&quot;: &quot;uv&quot;,
-      &quot;args&quot;: [&quot;run&quot;, &quot;--directory&quot;, &quot;${workspaceFolder}/ai-agents&quot;, &quot;python&quot;, &quot;exercises/stage5/mcp_server.py&quot;],
+      &quot;args&quot;: [&quot;run&quot;, &quot;--directory&quot;, &quot;${workspaceFolder}&quot;, &quot;python&quot;, &quot;exercises/stage5/mcp_server.py&quot;],
       &quot;env&quot;: {&quot;SNOWFLAKE_CONNECTION&quot;: &quot;learn_svc&quot;}
     }
   }
@@ -179,7 +179,5 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 <li>The live check calls Claude and starts your real server, which opens Snowflake. If it fails with a Snowflake error, finish <code>mcp_server</code> and <code>mcp_client</code> first. If the answer has no 99 in it, Claude worded it differently; press <code>v</code> again.</li>
 <li>Optional: add the <code>.mcp.json</code> or <code>.cursor/mcp.json</code> block above, open Claude Code or Cursor, and ask the same question. Then look for <code>QUERY_TAG = 'learn-mcp'</code> in query history to see what the host ran.</li>
 </ol>
-<link rel="stylesheet" href="../../../assets/ask.css">
-<script src="../../../assets/ask.js"></script>
 </body>
 </html>

@@ -13,7 +13,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 <body>
 <h1>The agent loop</h1>
 <blockquote>
-<p><strong>Before you start.</strong> This stage queries <code>LEARN_SNOWFLAKE.RAW</code> from Stage 3 of the Snowflake course (or <code>uv run snowflake-learn catch-up 3</code>, run from the <code>snowflake</code> folder) over the <code>[learn]</code> connection.</p>
+<p><strong>Before you start.</strong> This stage queries <code>LEARN_SNOWFLAKE.RAW</code> over the <code>[learn]</code> connection. If you did the Snowflake course you already have its tables. Otherwise run <code>uv run ai-agents-learn setup</code> once from the course folder.</p>
 </blockquote>
 <p>In Stage 2 you made one round trip: Claude asked for a tool, you ran it, Claude answered. If Claude wanted a second tool, you stopped anyway. An agent does not stop there. It keeps going round until Claude says it is done. That loop is the whole difference between a chatbot with tools and an agent.</p>
 <h2>The loop in five lines</h2>
@@ -134,7 +134,5 @@ return {&quot;answer&quot;: ..., &quot;turns&quot;: max_turns, &quot;stop&quot;:
 <li>The live check asks which payment method has the highest total in <code>RAW_PAYMENTS</code>. It expects <code>credit_card</code> in the answer and <code>stop</code> equal to <code>end_turn</code>. If the answer says &ldquo;credit card&rdquo; without the underscore, Claude reworded the value: press <code>v</code> again.</li>
 <li>Open <code>exercises/stage3/stop_conditions.py</code>. The same loop, but now <code>stop</code> must say exactly why it ended, and <code>max_turns</code> returns the last text seen. Fixed tests only.</li>
 </ol>
-<link rel="stylesheet" href="../../../assets/ask.css">
-<script src="../../../assets/ask.js"></script>
 </body>
 </html>

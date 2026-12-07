@@ -13,7 +13,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 <body>
 <h1>MCP: hosts, clients and servers</h1>
 <blockquote>
-<p><strong>Before you start.</strong> This stage builds on Stage 4: your server ships with the <code>check_sql</code> guard and the <code>prepare</code> session settings ready-made, so finish that stage first if you have not. The <code>mcp_client</code> and <code>mcp_agent</code> live checks start your <code>mcp_server.py</code> as a real process, and that process opens Snowflake itself with <code>[learn]</code> (or whatever <code>SNOWFLAKE_CONNECTION</code> names), switches to <code>LEARN_READER</code> and queries <code>LEARN_SNOWFLAKE.RAW</code>. So the tables from Stage 3 of the Snowflake course and the role from its Stage 2 must exist; <code>uv run snowflake-learn catch-up 3</code> from the <code>snowflake</code> folder creates them.</p>
+<p><strong>Before you start.</strong> This stage builds on Stage 4: your server ships with the <code>check_sql</code> guard and the <code>prepare</code> session settings ready-made, so finish that stage first if you have not. The <code>mcp_client</code> and <code>mcp_agent</code> live checks start your <code>mcp_server.py</code> as a real process, and that process opens Snowflake itself with <code>[learn]</code> (or whatever <code>SNOWFLAKE_CONNECTION</code> names), switches to <code>LEARN_READER</code> and queries <code>LEARN_SNOWFLAKE.RAW</code>. So the tables and the role must exist. If you did the Snowflake course you already have them. Otherwise run <code>uv run ai-agents-learn setup</code> once from the course folder.</p>
 </blockquote>
 <p>In Stages 2 to 4 your tools lived inside your script. <code>run_sql</code> and <code>describe_table</code> were Python functions, <code>TOOLS</code> described them to Claude, and only your own loop could call them. If you wanted the same Snowflake tools in Claude Code or Cursor, you would have to write them again for each.</p>
 <p>The <strong>Model Context Protocol (MCP)</strong> fixes that. A tool becomes a small program of its own, an MCP server, and any application that speaks MCP can list its tools and call them. You write the Snowflake tools, and the guard around them, once.</p>
@@ -154,7 +154,5 @@ print(asyncio.run(count_tools([&quot;python&quot;, &quot;exercises/stage5/mcp_se
 <li>Try it by hand if you like: <code>uv run python exercises/stage5/mcp_server.py</code> starts the server and waits for JSON-RPC on standard input. Press <code>Ctrl+C</code> to stop it.</li>
 <li>Open <code>exercises/stage5/mcp_client.py</code> and write <code>call_tool</code> and <code>list_tools</code>. Press <code>v</code>. The fixed check runs a tiny echo server from <code>tests/stage5/echo_server.py</code> over real stdio. The live check starts your <code>mcp_server.py</code> and expects <code>99</code> in the text of a <code>COUNT(*)</code> on <code>RAW_ORDERS</code>. If it reports a Snowflake error, finish <code>mcp_server</code> first and check that <code>[learn]</code> connects.</li>
 </ol>
-<link rel="stylesheet" href="../../../assets/ask.css">
-<script src="../../../assets/ask.js"></script>
 </body>
 </html>

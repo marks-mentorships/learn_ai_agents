@@ -16,20 +16,14 @@ pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{b
 img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
 blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
 table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}"""
-PAGE = '<!DOCTYPE html>\n<html>\n<head>\n<meta charset="utf-8">\n<title>{title}</title>\n<style>{css}</style>\n</head>\n<body>\n{body}\n{widget}</body>\n</html>\n'
-
-
-def widget(md: Path) -> str:
-    rel = md.with_suffix(".html").resolve().relative_to(ROOT.parent.resolve())
-    prefix = "../" * (len(rel.parts) - 1)
-    return f'<link rel="stylesheet" href="{prefix}assets/ask.css">\n<script src="{prefix}assets/ask.js"></script>\n'
+PAGE = '<!DOCTYPE html>\n<html>\n<head>\n<meta charset="utf-8">\n<title>{title}</title>\n<style>{css}</style>\n</head>\n<body>\n{body}\n</body>\n</html>\n'
 
 
 def build(md: Path) -> None:
     text = md.read_text()
     title = text.splitlines()[0].lstrip("# ").strip() if text else md.stem
     body = markdown.markdown(text, extensions=["fenced_code", "tables", "sane_lists", "smarty"])
-    md.with_suffix(".html").write_text(PAGE.format(title=title, css=CSS, body=body, widget=widget(md)))
+    md.with_suffix(".html").write_text(PAGE.format(title=title, css=CSS, body=body))
     print(f"built {md.relative_to(ROOT)}")
 
 
