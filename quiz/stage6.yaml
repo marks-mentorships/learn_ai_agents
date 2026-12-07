@@ -1,0 +1,71 @@
+topic: stage6
+questions:
+  - id: stage6_01
+    difficulty: easy
+    type: multiple_choice
+    prompt: "What is the main difference between your Stage 3 agent and a Cortex Agent?"
+    options:
+      a: "A Cortex Agent does not use a language model"
+      b: "A Cortex Agent can only answer yes or no questions"
+      c: "Snowflake runs the plan, tool and reflect loop for you, inside Snowflake"
+      d: "Your Stage 3 agent cannot run SQL"
+    answer: c
+    explanation: |
+      Both are agents: a model in a loop that calls tools. In Stage 3 your Python code runs the loop. In a Cortex Agent, Snowflake plans, calls the tools and reflects on the results.
+    related_item: cortex_agents
+
+  - id: stage6_02
+    difficulty: easy
+    type: multiple_choice
+    prompt: "A Cortex Agent has a tool of type cortex_analyst_text_to_sql. What does that tool need in tool_resources?"
+    options:
+      a: "A semantic_view that describes the tables and columns"
+      b: "A search_service holding the documents"
+      c: "An API key for Anthropic"
+      d: "Nothing. It reads every table in the account"
+    answer: a
+    explanation: |
+      Cortex Analyst writes SQL from a semantic view, which says what the columns mean. A `search_service` belongs to the `cortex_search` tool, which finds passages in unstructured text.
+    related_item: cortex_agents
+
+  - id: stage6_03
+    difficulty: medium
+    type: multiple_choice
+    prompt: "Where does the agent loop run, and who pays the cost, for a Cortex Agent compared with your hand-built agent?"
+    options:
+      a: "On your computer for both, and you pay only Snowflake"
+      b: "In Snowflake for both, and you pay only Anthropic"
+      c: "On your computer for the Cortex Agent, and in Snowflake for the hand-built one"
+      d: "Inside Snowflake for the Cortex Agent, billed as Cortex tokens and warehouse time. On your computer for the hand-built one, billed as Anthropic tokens plus warehouse time"
+    answer: d
+    explanation: |
+      The Cortex Agent loop runs in Snowflake. Orchestration and Cortex Analyst are billed per token, and queries use a warehouse. Your Stage 3 loop runs on your machine and calls Anthropic, so the tokens are billed by Anthropic.
+    related_item: cortex_agents
+
+  - id: stage6_04
+    difficulty: medium
+    type: multiple_choice
+    prompt: "You create the SNOWFLAKE_INTELLIGENCE_OBJECT_DEFAULT object. A new agent is not on users' list. What is missing?"
+    options:
+      a: "A restart of the warehouse"
+      b: "ALTER SNOWFLAKE INTELLIGENCE ... ADD AGENT, so that the agent is added to the object"
+      c: "A second credit card"
+      d: "The ACCOUNTADMIN role for every user"
+    answer: b
+    explanation: |
+      Once the object exists, an agent must be added to it to be visible in the list. An admin with `MODIFY` on the object runs `ALTER SNOWFLAKE INTELLIGENCE SNOWFLAKE_INTELLIGENCE_OBJECT_DEFAULT ADD AGENT <db.schema.agent>`.
+    related_item: snowflake_intelligence
+
+  - id: stage6_05
+    difficulty: medium
+    type: multiple_choice
+    prompt: "You start a free trial and want to try a Cortex Agent. What do you need to do first?"
+    options:
+      a: "Nothing. AI features are on for every trial"
+      b: "Upgrade to a paid account, which ends the trial"
+      c: "Wait 30 days"
+      d: "Add a credit card. AI features are off on a trial until then, and the card does not end the trial"
+    answer: d
+    explanation: |
+      Snowflake's docs say AI features are disabled by default on self-service trial accounts until you add a credit card. Adding one does not upgrade the trial or end it, and AI usage draws on your free credits.
+    related_item: snowflake_intelligence

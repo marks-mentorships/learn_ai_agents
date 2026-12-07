@@ -388,3 +388,18 @@ stages:
               expect:
                 contains: {answer: "99"}
                 equals: {stop: end_turn}
+
+  - id: stage_6_cortex_agents
+    title: "Stage 6 — Cortex Agents"
+    items:
+      - id: cortex_agents
+        title: "Cortex Agents"
+        type: lesson
+        file: lessons/stage6/cortex_agents.html
+        quiz: quiz/stage6.yaml
+
+      - id: snowflake_intelligence
+        title: "Snowflake Intelligence"
+        type: lesson
+        file: lessons/stage6/snowflake_intelligence.html
+        quiz: quiz/stage6.yaml

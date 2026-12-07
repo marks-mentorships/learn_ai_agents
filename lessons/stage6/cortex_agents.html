@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Cortex Agents</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Cortex Agents</h1>
+<blockquote>
+<p><strong>Before you start.</strong> This lesson is read-along. There is no exercise and no check, and the course never connects to Cortex Agents for you. On a trial account, Snowflake&rsquo;s AI features, which include Cortex Agents, stay off until you add a credit card. Adding a card does not end the trial or turn it into a paid account. Serverless features, including AI features, use your free credits. You can read this lesson without a card.</p>
+</blockquote>
+<p>In Stages 3 to 5 you built an agent loop yourself. Your Python code called Claude, ran each tool Claude asked for and went round again. A <strong>Cortex Agent</strong> is the same idea, but Snowflake runs the loop. The docs call Cortex Agents &ldquo;a fully managed agentic platform for building and running AI agents within Snowflake&rsquo;s governed environment&rdquo;.</p>
+<h2>What a Cortex Agent is</h2>
+<p>A Cortex Agent is an object in a schema, like a table or a view. It holds four things:</p>
+<ul>
+<li><strong>A model.</strong> <code>orchestration: auto</code> lets Snowflake choose.</li>
+<li><strong>Instructions.</strong> Text that tells the agent how to answer and when to use each tool.</li>
+<li><strong>Tools.</strong> What the agent can call.</li>
+<li><strong>Tool resources.</strong> The Snowflake objects each tool works on.</li>
+</ul>
+<p>When you ask it a question, the agent runs a loop of three steps. It plans how to answer, calls the tools it picked, then reflects on the results. After reflecting it asks you a clarifying question, calls another tool or writes the answer. You know this loop already. It is your <code>run_agent</code>, run by Snowflake.</p>
+<h2>The two main tools</h2>
+<table>
+<thead>
+<tr>
+<th>Tool type</th>
+<th>What it does</th>
+<th>What it needs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cortex_analyst_text_to_sql</code></td>
+<td>Turns a question about structured data into SQL, using a semantic view</td>
+<td>A semantic view (<code>semantic_view</code>)</td>
+</tr>
+<tr>
+<td><code>cortex_search</code></td>
+<td>Finds passages in unstructured text, such as policy documents</td>
+<td>A Cortex Search service (<code>search_service</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>Cortex Analyst plays the part of your <code>run_sql</code> and <code>describe_table</code> tools. A semantic view tells it what the columns mean, so it does not guess from column names. Cortex Search is a tool your hand-built agent never had.</p>
+<p>The docs list more tools: code execution, charts, custom tools (stored procedures and UDFs), MCP connectors and web search. This lesson sticks to the two above.</p>
+<h2>CREATE AGENT</h2>
+<p>You define an agent with SQL. The names below are made up. The course does not create a semantic view or a search service, so you cannot run this as it is:</p>
+<pre><code class="language-sql">CREATE OR REPLACE AGENT LEARN_SNOWFLAKE.RAW.PAYMENTS_AGENT
+  COMMENT = 'Answers questions about orders and payments'
+  FROM SPECIFICATION
+  $$
+  models:
+    orchestration: auto
+  orchestration:
+    budget:
+      seconds: 30
+      tokens: 16000
+  instructions:
+    response: &quot;Answer in one or two sentences. Quote the numbers.&quot;
+    orchestration: &quot;Use PaymentsAnalyst for questions about orders and payments.&quot;
+  tools:
+    - tool_spec:
+        type: &quot;cortex_analyst_text_to_sql&quot;
+        name: &quot;PaymentsAnalyst&quot;
+        description: &quot;Answers questions about orders and payments by writing SQL&quot;
+  tool_resources:
+    PaymentsAnalyst:
+      semantic_view: &quot;LEARN_SNOWFLAKE.RAW.PAYMENTS_SV&quot;
+  $$;
+</code></pre>
+<p>The <code>tool_resources</code> key matches each tool by its <code>name</code>. To add document search, you add a second <code>tool_spec</code> of type <code>cortex_search</code> and give its name a <code>search_service</code> entry.</p>
+<p>Two points from the docs. A successful <code>CREATE AGENT</code> &ldquo;doesn&rsquo;t guarantee valid tool specifications&rdquo;, so test the agent before you rely on it. And you need the <code>CREATE AGENT</code> privilege on the schema.</p>
+<h2>The agent run REST API</h2>
+<p>You call an agent over HTTP. For an agent object, the docs give this endpoint:</p>
+<pre><code>POST /api/v2/databases/{database}/schemas/{schema}/agents/{name}:run
+</code></pre>
+<p>There is also <code>POST /api/v2/cortex/agent:run</code>, which runs without an agent object. You send the model, instructions and tools in the request itself. The body has a <code>messages</code> list:</p>
+<pre><code class="language-json">{
+  &quot;messages&quot;: [
+    {&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: [{&quot;type&quot;: &quot;text&quot;, &quot;text&quot;: &quot;Which payment method has the highest total?&quot;}]}
+  ],
+  &quot;stream&quot;: false
+}
+</code></pre>
+<p>Two things to notice. Each message has <code>content</code> as a list of typed parts, the same shape as in Claude&rsquo;s Messages API. And the request needs an <code>Authorization</code> token. The docs have an Authentication section that lists the token types. This lesson does not cover them.</p>
+<p>With <code>stream</code> on, you get server-sent events, one after another. Some are <code>response.text.delta</code> (a piece of the answer), <code>response.tool_use</code> and <code>response.tool_result</code> (a tool call and its result), <code>response</code> (the final output) and <code>done</code>. The docs say clients should handle event types they do not know.</p>
+<h2>The same question, two ways</h2>
+<p>Question: &ldquo;Which payment method has the highest total in <code>RAW_PAYMENTS</code>?&rdquo;</p>
+<p><strong>Hand-built (Stage 3).</strong> You own the loop:</p>
+<pre><code class="language-python">result = run_agent(client, conn, &quot;Which payment method has the highest total in RAW_PAYMENTS?&quot;)
+print(result[&quot;answer&quot;], result[&quot;turns&quot;], result[&quot;stop&quot;])
+</code></pre>
+<p>Inside, your code calls Claude each turn and runs <code>run_sql</code> and <code>describe_table</code> itself. It checks every query with <code>check_sql</code> and runs as <code>LEARN_READER</code>. You see every turn, the stop reason and each tool result.</p>
+<p><strong>Cortex Agent.</strong> Snowflake owns the loop. You send one request and read the stream:</p>
+<pre><code class="language-python">import os, requests
+
+url = f&quot;https://{os.environ['SNOWFLAKE_ACCOUNT_URL']}/api/v2/databases/LEARN_SNOWFLAKE/schemas/RAW/agents/PAYMENTS_AGENT:run&quot;
+body = {
+    &quot;messages&quot;: [{&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: [{&quot;type&quot;: &quot;text&quot;, &quot;text&quot;: &quot;Which payment method has the highest total in RAW_PAYMENTS?&quot;}]}],
+    &quot;stream&quot;: False,
+}
+headers = {&quot;Authorization&quot;: os.environ[&quot;SNOWFLAKE_TOKEN&quot;], &quot;Content-Type&quot;: &quot;application/json&quot;, &quot;Accept&quot;: &quot;application/json&quot;}
+reply = requests.post(url, json=body, headers=headers, timeout=60)
+print(reply.json())
+</code></pre>
+<p>This is read-along code. The course does not run it. The account URL and the token come from your own account, and the token type depends on how you authenticate, so check the docs before you use it.</p>
+<p>Both versions should end with <code>credit_card</code>, and the total 87100, if the semantic view is right. The hand-built agent got there because you wrote the SQL guard and the loop. The Cortex Agent got there because the semantic view told Cortex Analyst what <code>PAYMENT_METHOD</code> and <code>AMOUNT</code> mean.</p>
+<h2>Trade-offs</h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Hand-built (Stages 3 to 5)</th>
+<th>Cortex Agent</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Control</strong></td>
+<td>Total. You write the loop, the stop conditions, the guard and the prompts</td>
+<td>You set instructions, tools and a budget. Snowflake runs the loop</td>
+</tr>
+<tr>
+<td><strong>Cost</strong></td>
+<td>Anthropic tokens, plus warehouse time for your queries</td>
+<td>Orchestration tokens, Cortex Analyst tokens, Cortex Search charges and warehouse time</td>
+</tr>
+<tr>
+<td><strong>Governance</strong></td>
+<td>You build it: the <code>LEARN_READER</code> role and <code>check_sql</code></td>
+<td>Roles and privileges apply. A caller needs access to the agent and to every object its tools use</td>
+</tr>
+<tr>
+<td><strong>Where the loop runs</strong></td>
+<td>On your machine, calling Anthropic</td>
+<td>Inside Snowflake</td>
+</tr>
+<tr>
+<td><strong>Testing</strong></td>
+<td>Fixed tests with a fake client, as in this course</td>
+<td>You test the agent with real questions in your account</td>
+</tr>
+</tbody>
+</table>
+<p>Neither side is better in general. Use the hand-built agent when you need a custom loop, your own model or your own tools. Use a Cortex Agent when the data and the governance already live in Snowflake and you want them applied for you.</p>
+<h2>Access and cost</h2>
+<ul>
+<li>To call an agent, a role needs the <code>SNOWFLAKE.CORTEX_USER</code> or <code>SNOWFLAKE.CORTEX_AGENT_USER</code> database role, privileges on the agent, and privileges on the objects its tools use.</li>
+<li>Orchestration is billed by tokens. Cortex Analyst is billed per token. Cortex Search charges depend on index size and how long the index lasts. Custom tools use warehouse compute.</li>
+<li>On a trial account, none of this works until you add a credit card.</li>
+</ul>
+<h2>Docs</h2>
+<ul>
+<li><a href="https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-agents">Cortex Agents</a></li>
+<li><a href="https://docs.snowflake.com/en/sql-reference/sql/create-agent">CREATE AGENT</a></li>
+<li><a href="https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-agents-run">Cortex Agents Run API</a></li>
+<li><a href="https://docs.snowflake.com/en/user-guide/admin-trial-account">Trial accounts</a></li>
+</ul>
+</body>
+</html>
