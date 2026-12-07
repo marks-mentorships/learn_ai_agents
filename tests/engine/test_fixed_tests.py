@@ -32,6 +32,8 @@ EXERCISES = [
     ("stage7", "eval_set"),
     ("stage7", "grade"),
     ("stage7", "run_evals"),
+    ("stage8", "analyst_agent"),
+    ("stage8", "analyst_eval"),
 ]
 IDS = [f"{stage}/{exercise_id}" for stage, exercise_id in EXERCISES]
 

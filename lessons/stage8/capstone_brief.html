@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>The capstone brief</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>The capstone brief</h1>
+<blockquote>
+<p><strong>Before you start.</strong> The live checks in this stage call Claude and Snowflake, so they need what Stage 4 and Stage 7 needed: <code>ANTHROPIC_API_KEY</code> in <code>.env</code> in the course folder, and <code>LEARN_SNOWFLAKE.RAW</code> with the role <code>LEARN_READER</code> from the Snowflake course or <code>uv run ai-agents-learn setup</code>. The live checks run over <code>[learn]</code>, or over <code>[learn_svc]</code> if you set <code>SNOWFLAKE_CONNECTION=learn_svc</code> in <code>.env</code>. The fixed checks need neither.</p>
+</blockquote>
+<p>You built the parts one at a time: a call, a prompt, tools, a loop, a guard, a server, an eval. This stage puts them in one program and asks a question of it you could not answer by reading the code: is it any good?</p>
+<h2>The brief</h2>
+<p>Build a <strong>data analyst agent</strong> for <code>LEARN_SNOWFLAKE.RAW</code>. A person types a question in plain words. The agent works out the SQL, runs it, and answers in a sentence. It must:</p>
+<ol>
+<li><strong>Know the data.</strong> It starts each run with a map of the tables and columns, and with the one fact the column names do not say: amounts are in cents.</li>
+<li><strong>Use tools.</strong> <code>run_sql</code> and <code>describe_table</code>, in a loop that stops on an answer, on <code>max_turns</code> or on a token budget.</li>
+<li><strong>Stay inside guardrails.</strong> Every statement goes through <code>check_sql</code>, and runs as <code>LEARN_READER</code> with secondary roles <code>NONE</code>, a timeout and a query tag, set once by <code>prepare</code>.</li>
+<li><strong>Show its work.</strong> It returns the SQL it tried, blocked statements included.</li>
+<li><strong>Be measured.</strong> A set of cases with known answers, one of them a join, and a pass rate you can compare before and after a change.</li>
+</ol>
+<p>There are two files, <code>analyst_agent.py</code> and <code>analyst_eval.py</code>, and two checks.</p>
+<h2>What each stage gave you</h2>
+<table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>You wrote</th>
+<th>Where it is in the capstone</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>A call to the Messages API, a system prompt</td>
+<td>The system prompt: rules, the schema and the unit</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Tools, specs, the tool round trip</td>
+<td><code>TOOLS</code>, <code>run_sql</code> and <code>describe_table</code></td>
+</tr>
+<tr>
+<td>3</td>
+<td>The agent loop, stop conditions, tool errors</td>
+<td>The loop in <code>answer</code>, <code>stop</code> and <code>is_error</code> results</td>
+</tr>
+<tr>
+<td>4</td>
+<td><code>check_sql</code>, <code>prepare</code>, a token budget</td>
+<td>Ready-made guard and session, <code>max_total_tokens</code></td>
+</tr>
+<tr>
+<td>5</td>
+<td>An MCP server</td>
+<td>An extension, below</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Cortex Agents</td>
+<td>An extension, below</td>
+</tr>
+<tr>
+<td>7</td>
+<td><code>build_cases</code>, <code>grade</code>, <code>run_evals</code></td>
+<td>Ready-made in <code>analyst_eval.py</code>; you write the cases</td>
+</tr>
+</tbody>
+</table>
+<p>The ready-made code in each file is what you wrote in those stages. Your job here is the joining.</p>
+<h2>Context: the map of the data</h2>
+<p>In Stage 4 the agent found the tables by calling <code>describe_table</code> for each one, and every call cost a turn and added a result to every later request. The capstone gives it the map in advance. <code>schema_context(conn)</code> reads <code>LEARN_SNOWFLAKE.INFORMATION_SCHEMA.COLUMNS</code> for the schema <code>RAW</code>, ordered by table and then by column position, and returns one line per table:</p>
+<pre><code class="language-text">RAW_CUSTOMERS: ID NUMBER, FIRST_NAME TEXT, LAST_NAME TEXT
+RAW_ORDERS: ID NUMBER, USER_ID NUMBER, ORDER_DATE DATE, STATUS TEXT
+RAW_PAYMENTS: ID NUMBER, ORDER_ID NUMBER, PAYMENT_METHOD TEXT, AMOUNT NUMBER
+</code></pre>
+<p>Snowflake&rsquo;s <code>COLUMNS</code> view &ldquo;only displays objects for which the current role for the session has been granted access privileges&rdquo; (<a href="https://docs.snowflake.com/en/sql-reference/info-schema/columns">COLUMNS view</a>). So run it after <code>prepare</code>: as <code>LEARN_READER</code> it lists the tables that role can read, which are the tables the agent can query. A table the agent cannot read is not in its map. The view&rsquo;s <code>DATA_TYPE</code> is the standard Snowflake type, so an <code>INTEGER</code> column shows as <code>NUMBER</code> and a <code>VARCHAR</code> as <code>TEXT</code>.</p>
+<p>The map goes in the system prompt, once, before the loop. The system prompt is the right place: it is the same on every call, and it is the instruction part of the request (<a href="https://platform.claude.com/docs/en/api/messages">Messages API</a>).</p>
+<p>The map has no units. <code>AMOUNT</code> holds <code>1000</code> for ten dollars, and nothing in the name says so. Ask &ldquo;what is the total credit card payment in dollars?&rdquo; without that fact and an agent that is otherwise right answers <code>87100</code>. So the system prompt says it in a sentence: every amount column is in cents. The live check expects <code>871</code> in the answer.</p>
+<h2>The loop, with a list of what it ran</h2>
+<p><code>answer(client, conn, question, max_turns=8, max_total_tokens=20000)</code> is your Stage 4 loop. Read its order again:</p>
+<ol>
+<li><code>prepare(conn)</code>, once. Then build the system prompt once.</li>
+<li>Call Claude with <code>system</code>, <code>tools</code> and the messages so far. Append <code>reply.content</code> unchanged.</li>
+<li>Add <code>usage.input_tokens + usage.output_tokens</code> to the total.</li>
+<li>A <code>stop_reason</code> other than <code>tool_use</code> ends the run with that reason, usually <code>end_turn</code>.</li>
+<li>A total over <code>max_total_tokens</code> ends it with <code>budget</code>, before the tools of that reply run.</li>
+<li>Otherwise run every <code>tool_use</code> block, put all the results in one user message, and go round again. After <code>max_turns</code> calls the run ends with <code>max_turns</code>.</li>
+</ol>
+<p>The new part is the list. Every <code>run_sql</code> statement is added to <code>sql</code> as the tools run, in order, blocked ones too. A blocked statement still comes back to Claude as a <code>tool_result</code> with <code>"is_error": true</code>, so it can read why and write a <code>SELECT</code> instead (<a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls">handle tool calls</a>). The list is for you. A wrong answer is nearly always a wrong query, and the list lets you read the query without a debugger. A statement from a reply that stopped on the budget never ran, so it is not in the list.</p>
+<p>You can use the agent yourself. The file ends with a block that reads one question per line:</p>
+<pre><code class="language-python">if __name__ == &quot;__main__&quot;:
+    ...
+    for line in sys.stdin:
+        question = line.strip()
+        if not question:
+            continue
+        result = answer(client, conn, question)
+        print(result[&quot;answer&quot;])
+        for statement in result[&quot;sql&quot;]:
+            print(f&quot;  SQL: {statement}&quot;)
+        print(f&quot;  [{result['stop']}, {result['turns']} calls, {result['tokens']} tokens]&quot;)
+</code></pre>
+<p>Run <code>uv run python -m exercises.stage8.analyst_agent</code>, type a question, and press Enter. The checker does not run it.</p>
+<h2>Evals: is it any good?</h2>
+<p>The second file asks the agent six or so questions with answers you know, and counts the ones it gets right. <code>build_cases</code>, <code>grade</code> and <code>run_evals</code> are the Stage 7 code. You write two things.</p>
+<p><strong>The cases.</strong> Cover different ways to be wrong: a plain count, a filter on a value, a total that needs the cents unit, and at least one <strong>join</strong>. A join is where an analyst agent fails in ways a single table never shows: it picks a wrong key, or counts an order twice because the order has two payments. A set of five single-table cases can pass at 5 of 5 and say nothing about that. Write the ground-truth SQL carefully: <code>COUNT(DISTINCT O.ID)</code> counts orders, <code>COUNT(*)</code> after a join counts payments.</p>
+<p><strong>The wrapper.</strong> <code>evaluate(client, conn)</code> runs <code>prepare</code>, builds the cases and calls <code>run_evals</code> with an <code>agent</code> that runs your <code>answer</code>. The same <code>run_evals</code> can later grade a different agent on the same cases, which is how you compare two versions.</p>
+<p>When a case fails, read the answer, then the SQL the agent ran. Either the agent made a mistake, or the case did. Do not widen the tolerance to make a report green.</p>
+<h2>Extending it</h2>
+<ul>
+<li><strong>Behind MCP (Stage 5).</strong> Move <code>run_sql</code> and <code>describe_table</code> into the MCP server you wrote and let <code>answer</code> call them through the session. The guard and the role then live in the server, where every client passes through them. The loop barely changes: the tool list comes from the server, and the results come back through it.</li>
+<li><strong>A Cortex Agent (Stage 6).</strong> The same job with Snowflake running the loop. You describe the data in a semantic view for Cortex Analyst and Snowflake plans, queries and answers inside your account&rsquo;s governance. The cases in <code>analyst_eval.py</code> stay the same: your eval does not care who the agent is, only what it answers. That is the reason to keep the eval in a separate function from the agent. Cortex Agents need a credit card on a trial account; see the Stage 6 lessons.</li>
+<li><strong>Harder cases.</strong> Add a question with a date range, one with an ambiguous word (&ldquo;returned&rdquo; or also &ldquo;return_pending&rdquo;?), and one the data cannot answer. For the last one, the right answer is that it cannot be answered.</li>
+</ul>
+<h2>What the checks cost</h2>
+<ul>
+<li><code>schema_context</code> and <code>evaluate</code> are checked first against fakes, free.</li>
+<li>The live check for <code>answer</code> makes one real run: <code>prepare</code>, the schema query, then 2 to 4 calls to Claude and one or two queries on <code>LEARN_WH</code>. At the README prices for <code>claude-haiku-5-5</code> ($0.10 per million input tokens, $0.50 per million output tokens), a run of 3 calls with 5,000 input tokens between them and 900 output tokens costs 5,000 x $0.10 / 1,000,000 = $0.0005 plus 900 x $0.50 / 1,000,000 = $0.00045, about $0.001.</li>
+<li>The live check for <code>evaluate</code> runs every case, and each case is one run like that, with a few more calls for a join. Six cases are about $0.006, and under $0.01 if the join cases take extra turns. Each case also runs its ground-truth query and the agent&rsquo;s queries on <code>LEARN_WH</code>, a few seconds from your trial credits.</li>
+<li>Every time you change the prompt and run the set again, you pay that again. The budget in <code>answer</code> still caps each case.</li>
+</ul>
+<h2>Common pitfalls</h2>
+<ul>
+<li><strong>Reading the schema before <code>prepare</code>.</strong> The view shows what the current role can see, so run <code>prepare</code> first.</li>
+<li><strong>Calling <code>prepare</code> or <code>schema_context</code> in the loop.</strong> Once, before the loop.</li>
+<li><strong>Forgetting the unit.</strong> The agent reports <code>87100</code> for &ldquo;dollars&rdquo; and every other total is off by 100.</li>
+<li><strong>Listing only the statements that ran.</strong> A blocked statement is the one you most want to see.</li>
+<li><strong>A join case with a loose count.</strong> <code>COUNT(*)</code> after a join counts payments, not orders.</li>
+<li><strong>A second prompt for the eval.</strong> Ask the agent the question as a user would. Do not add hints that only the eval gets.</li>
+</ul>
+<h2>Walkthrough</h2>
+<ol>
+<li>Open <code>exercises/stage8/analyst_agent.py</code>. The tools, <code>check_sql</code> and <code>prepare</code> are ready-made. Write <code>schema_context</code>, then <code>answer</code>. Press <code>v</code>. The fixed checks use a fake client and a fake connection. The live check asks for the credit card total in dollars and expects <code>871</code> and <code>end_turn</code>. If it is worded differently, press <code>v</code> again.</li>
+<li>Try the agent: <code>uv run python -m exercises.stage8.analyst_agent</code>. Ask something the eval does not cover, and read the SQL it prints.</li>
+<li>Open <code>exercises/stage8/analyst_eval.py</code>. The grader, <code>build_cases</code>, <code>run_evals</code> and the import of your <code>answer</code> are ready-made. Write <code>CASES</code> with at least 5 cases, one of them a join, then <code>evaluate</code>. Press <code>v</code>. The live check expects at least 4 cases passed.</li>
+<li>Read the <code>reason</code> of any case that failed, and the SQL the agent ran for it.</li>
+</ol>
+<h2>Docs</h2>
+<ul>
+<li><a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls">Handle tool calls</a></li>
+<li><a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools">Define tools</a></li>
+<li><a href="https://platform.claude.com/docs/en/test-and-evaluate/develop-tests">Define success criteria and build evaluations</a></li>
+<li><a href="https://docs.snowflake.com/en/sql-reference/info-schema/columns">COLUMNS view (Snowflake)</a></li>
+</ul>
+</body>
+</html>
