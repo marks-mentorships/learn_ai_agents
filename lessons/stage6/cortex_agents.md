@@ -15,6 +15,8 @@ A Cortex Agent is an object in a schema, like a table or a view. It holds four t
 
 When you ask it a question, the agent runs a loop of three steps. It plans how to answer, calls the tools it picked, then reflects on the results. After reflecting it asks you a clarifying question, calls another tool or writes the answer. You know this loop already. It is your `run_agent`, run by Snowflake.
 
+![A request to POST .../agents/PAYMENTS_AGENT:run goes to the agent object PAYMENTS_AGENT, where Snowflake runs a loop of plan, call tools and reflect, then again, until it asks you a question or answers. The agent object holds model orchestration: auto, instructions, tools and tool_resources, and a budget of 30 seconds and 16000 tokens. Its tool PaymentsAnalyst is cortex_analyst_text_to_sql, which uses the semantic view PAYMENTS_SV over the LEARN_SNOWFLAKE.RAW tables; a second tool, cortex_search with a search_service, is added by name. You read the reply as a stream of events: response.text.delta, response.tool_use, response.tool_result, response and done.](../../images/stage6/cortex_agents/agent_object.png)
+
 ## The two main tools
 
 | Tool type | What it does | What it needs |

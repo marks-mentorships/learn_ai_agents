@@ -30,6 +30,8 @@ Reply with exactly PASS or FAIL, then one sentence of reason.
 
 A judge costs one more call per case. It can be wrong in its own way, so it is itself something to check on a few cases you know. Anthropic's guide adds that it is generally best to grade with a different model from the one that wrote the output. When a fact grader can do the job, as it can for counts and totals, use it: it is free, it gives the same result every time and it can be tested with a table of cases, like your fixed test.
 
+![For the answer "I found 99 orders." and the expected value 99, exact match compares expected == answer and gives False because the wording differs: fast, free and too strict. Checking the fact, which is what grade does, finds the numbers in the answer, 99, sees it is within 1% of 99 and returns passed True with "found 99, expected 99"; 1% of 99 is 0.99, so 98 and 100 fail. An LLM judge is a second model call that reads the question, the expected value and the answer and replies PASS or FAIL with a reason, for summaries and tone, at one more call per case; it is shown here and not run. The fact grader is fooled if the right number sits in the wrong sentence.](../../images/stage7/grading_answers/three_graders.png)
+
 ## The shape of a grade
 
 `grade(answer, expected)` returns a dict:
@@ -51,6 +53,8 @@ The `reason` is for you, later, reading a failure. A bare `False` tells you noth
               "answer": "There are 99 orders.", "passed": True, "reason": "found 99, expected 99"},
              ...]}
 ```
+
+![run_evals takes the cases, each with a question, its SQL and an expected value from build_cases (order_count 99, completed_orders 67, credit_card_total 871). Only the question goes to agent(client, conn, question), which is run_agent by default and is the only call inside the try. Its answer and the expected value go to grade(answer, expected), a number within 1%. If the agent call raises, the case gets answer "", passed False and the reason "error: RuntimeError: API timed out", counts in the total and the next case runs. The results come back in the order of the cases, for example order_count passed, completed_orders failed with that error and credit_card_total passed, ending with passed 2, total 3, pass_rate 0.667.](../../images/stage7/grading_answers/run_evals.png)
 
 ### When the agent raises
 

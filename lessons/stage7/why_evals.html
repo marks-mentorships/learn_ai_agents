@@ -47,6 +47,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 </tr>
 </tbody>
 </table>
+<p><img alt="The question &quot;How many orders are completed?&quot; gives two runs: run 1 writes STATUS = 'completed' and answers &quot;There are 67 completed orders.&quot;, run 2 writes STATUS LIKE 'compl%' and answers &quot;- 67 completed orders&quot;. Both are right but worded differently, so one run proves little. An eval keeps many questions: the cases (eval_set.py, a question and its true answer from SQL) go to the runner (run_evals.py, which asks the agent every question and grades each), which uses the grader (grade.py, pass or fail with a reason), and the result is a pass rate such as 5 of 6, to compare before and after a change." src="../../images/stage7/why_evals/one_run_not_enough.png" /></p>
 <h2>Ground truth from SQL</h2>
 <p>Where does the true answer come from? You could type it in: <code>{"question": "How many orders?", "expected": 99}</code>. That works until someone loads one more row. Then your eval says the agent is wrong when it is right, and you trust the eval less every time it cries wolf. A typo does the same thing from day one.</p>
 <p>Your data already knows the answer. Write the query that gives it, and let Snowflake compute <code>expected</code>:</p>

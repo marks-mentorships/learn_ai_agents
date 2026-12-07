@@ -20,6 +20,8 @@ So an eval set is to an agent what a test suite is to code, with one difference.
 | Grader | Decides if an answer matches the true answer | `grade.py` (next lesson) |
 | Runner | Asks the agent every question and grades each answer | `run_evals.py` (next lesson) |
 
+![The question "How many orders are completed?" gives two runs: run 1 writes STATUS = 'completed' and answers "There are 67 completed orders.", run 2 writes STATUS LIKE 'compl%' and answers "- 67 completed orders". Both are right but worded differently, so one run proves little. An eval keeps many questions: the cases (eval_set.py, a question and its true answer from SQL) go to the runner (run_evals.py, which asks the agent every question and grades each), which uses the grader (grade.py, pass or fail with a reason), and the result is a pass rate such as 5 of 6, to compare before and after a change.](../../images/stage7/why_evals/one_run_not_enough.png)
+
 ## Ground truth from SQL
 
 Where does the true answer come from? You could type it in: `{"question": "How many orders?", "expected": 99}`. That works until someone loads one more row. Then your eval says the agent is wrong when it is right, and you trust the eval less every time it cries wolf. A typo does the same thing from day one.

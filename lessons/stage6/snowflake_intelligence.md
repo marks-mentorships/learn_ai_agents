@@ -39,6 +39,8 @@ The tool privileges matter most. Snowflake Intelligence runs as the person who a
 
 Compare this with your hand-built agent. There, you made the safety yourself: `LEARN_READER`, secondary roles `NONE` and `check_sql`. Here, the roles and policies you already set up do that job.
 
+![A person opens ai.snowflake.com, chooses PAYMENTS_AGENT from the list and asks a question in plain English. The list comes from the object SNOWFLAKE_INTELLIGENCE_OBJECT_DEFAULT, where an agent shows only after ADD AGENT. The question goes to the same Cortex Agent, whose tools (semantic view, search service, tables) run as the person who asks, so their roles and row access policies apply and two people with the same question can see different rows.](../../images/stage6/snowflake_intelligence/chat_front_end.png)
+
 ## Hand-built or Snowflake Intelligence
 
 | | Your agent | Snowflake Intelligence |

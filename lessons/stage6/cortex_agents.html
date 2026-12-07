@@ -25,6 +25,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 <li><strong>Tool resources.</strong> The Snowflake objects each tool works on.</li>
 </ul>
 <p>When you ask it a question, the agent runs a loop of three steps. It plans how to answer, calls the tools it picked, then reflects on the results. After reflecting it asks you a clarifying question, calls another tool or writes the answer. You know this loop already. It is your <code>run_agent</code>, run by Snowflake.</p>
+<p><img alt="A request to POST .../agents/PAYMENTS_AGENT:run goes to the agent object PAYMENTS_AGENT, where Snowflake runs a loop of plan, call tools and reflect, then again, until it asks you a question or answers. The agent object holds model orchestration: auto, instructions, tools and tool_resources, and a budget of 30 seconds and 16000 tokens. Its tool PaymentsAnalyst is cortex_analyst_text_to_sql, which uses the semantic view PAYMENTS_SV over the LEARN_SNOWFLAKE.RAW tables; a second tool, cortex_search with a search_service, is added by name. You read the reply as a stream of events: response.text.delta, response.tool_use, response.tool_result, response and done." src="../../images/stage6/cortex_agents/agent_object.png" /></p>
 <h2>The two main tools</h2>
 <table>
 <thead>

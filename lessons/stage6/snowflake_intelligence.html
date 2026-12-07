@@ -61,6 +61,7 @@ ALTER SNOWFLAKE INTELLIGENCE SNOWFLAKE_INTELLIGENCE_OBJECT_DEFAULT
 </table>
 <p>The tool privileges matter most. Snowflake Intelligence runs as the person who asks. The docs say it &ldquo;automatically inherits and respects all existing Snowflake data governance controls&rdquo;, such as row access policies and column-level security. Two people who ask the same agent the same question can get different answers if their roles see different rows.</p>
 <p>Compare this with your hand-built agent. There, you made the safety yourself: <code>LEARN_READER</code>, secondary roles <code>NONE</code> and <code>check_sql</code>. Here, the roles and policies you already set up do that job.</p>
+<p><img alt="A person opens ai.snowflake.com, chooses PAYMENTS_AGENT from the list and asks a question in plain English. The list comes from the object SNOWFLAKE_INTELLIGENCE_OBJECT_DEFAULT, where an agent shows only after ADD AGENT. The question goes to the same Cortex Agent, whose tools (semantic view, search service, tables) run as the person who asks, so their roles and row access policies apply and two people with the same question can see different rows." src="../../images/stage6/snowflake_intelligence/chat_front_end.png" /></p>
 <h2>Hand-built or Snowflake Intelligence</h2>
 <table>
 <thead>
