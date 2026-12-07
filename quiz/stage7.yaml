@@ -6,9 +6,9 @@ questions:
     prompt: "You change the system prompt and ask your agent one question once. It answers correctly. Why is that not enough to ship the change?"
     options:
       a: "Claude gives the same answer every time, so one run proves nothing new"
-      b: "The same question can come out differently on another run, and the change may have broken other questions, so you need many cases and a pass rate"
-      c: "Snowflake caches the first answer, so a second run would not test the new prompt"
-      d: "A system prompt only takes effect after 10 calls to the API"
+      b: "A run can differ from the next, and other questions may now fail, so you need many cases and a pass rate"
+      c: "Snowflake caches the first answer, so a second run would not test the new prompt at all"
+      d: "A system prompt only takes effect after about 10 calls to the API, so your first run still used the old prompt"
     answer: b
     explanation: |
       Two runs of the same question can pick different SQL or word the answer differently. A prompt change can also fix one question and break another. An eval set runs the same fixed cases before and after a change and compares the pass rates.
@@ -19,10 +19,10 @@ questions:
     type: multiple_choice
     prompt: "Why does build_cases get the expected answer by running SQL instead of having you type 99 into the case?"
     options:
-      a: "Typed answers are not allowed in a list of cases"
-      b: "It makes each case run faster, because the agent can reuse the query result"
-      c: "Snowflake bills hand-written answers as extra queries"
-      d: "The answer comes from the data, so it stays right when the data changes, and a typo cannot hide a bug in the agent"
+      a: "The case format only accepts a sql key, so a typed answer is rejected when the list loads"
+      b: "Running the query lets the agent reuse the result, so each case finishes faster"
+      c: "Claude cannot read a number that was typed into a case, only one that came from SQL"
+      d: "The answer comes from the data, so it stays right when rows change"
     answer: d
     explanation: |
       A hand-written number goes stale the day a row is added, and a wrong one makes a correct agent look broken. SQL you trust is the ground truth, and it runs through `check_sql` like the agent's own queries. The agent never sees the expected value.
@@ -31,15 +31,15 @@ questions:
   - id: stage7_03
     difficulty: medium
     type: multiple_choice
-    prompt: "The expected value is 871.0 and the agent answers \"The credit card total is $871.00.\" Which grader passes it, and why?"
+    prompt: "The expected value is 871.0 and the agent answers \"The credit card total is $871.\" Which grader passes it, and why?"
     options:
-      a: "A numeric grader that pulls the numbers out of the answer and compares them with a tolerance"
-      b: "An exact match on the whole answer text"
-      c: "Case-insensitive text search for the string 871.0"
-      d: "Only a person can say, because the answer contains a dollar sign"
+      a: "A numeric grader that finds the numbers in the answer and compares them with a tolerance"
+      b: "An exact match of the whole answer text against 871.0"
+      c: "A case-insensitive text search for the string 871.0 in the answer"
+      d: "Only a person can say, because the answer holds a dollar sign and a full stop as well as the number"
     answer: a
     explanation: |
-      Exact match fails on any wording, and searching for the text `871.0` misses `871.00` and `871`. A grader that finds `871.00` in the sentence and checks it is within 1% or 0.01 of 871.0 passes every correct wording and still fails a wrong number.
+      Exact match fails on any wording around the number, and searching for the text `871.0` does not find it in `$871.`, or in `871`. A grader that finds `871` in the sentence and checks it is within 1% or 0.01 of 871.0 passes every correct wording and still fails a wrong number.
     related_item: grade
 
   - id: stage7_04
@@ -47,9 +47,9 @@ questions:
     type: multiple_choice
     prompt: "During a run, the API raises an error on case 2 of 3. What should run_evals do?"
     options:
-      a: "Stop and raise, so the error cannot be missed"
+      a: "Stop and raise the error, so it cannot be missed and no money is spent on the other cases"
       b: "Skip case 2 and report total 2, so the pass rate only counts cases that ran"
-      c: "Record case 2 as failed with the error as the reason, run case 3, and still count 3 cases in the total"
+      c: "Record case 2 as failed with the error as its reason, run case 3, and count 3 cases"
       d: "Run case 2 again until it passes"
     answer: c
     explanation: |
@@ -61,10 +61,10 @@ questions:
     type: multiple_choice
     prompt: "An eval case fails with the reason \"no number within 1% of 99 in the answer (numbers found: 98)\". What is the best next step?"
     options:
-      a: "Raise the tolerance until the case passes"
-      b: "Read the agent's answer and its SQL to see whether the agent is wrong or the ground truth is, then fix that one"
-      c: "Delete the case, because one failure means the case is bad"
-      d: "Run the whole set again and hope it passes"
+      a: "Raise the tolerance to 2% so that 98 passes and the case stops failing"
+      b: "Read the answer and its SQL to see if the agent or the case is wrong, then fix that one"
+      c: "Delete the case, because a case that fails once is a bad case and only adds noise"
+      d: "Run the whole set again and keep whichever run has the higher pass rate of the two"
     answer: b
     explanation: |
       A failure is either an agent mistake, such as a filter on the wrong status, or a mistake in the case, such as a stale question or SQL. The answer and the tool calls tell you which. Widening the tolerance or deleting the case only hides the failure.
