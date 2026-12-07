@@ -128,16 +128,16 @@ def grade(answer: str, expected) -> dict:
 
 
 CASES: list[dict] = [
-    {"id": "order_count", "question": "How many orders are in LEARN_SNOWFLAKE.RAW.RAW_ORDERS?",
+    {"id": "order_count", "question": "How many orders are there?",
      "sql": "SELECT COUNT(*) FROM LEARN_SNOWFLAKE.RAW.RAW_ORDERS"},
-    {"id": "completed_orders", "question": "How many orders in LEARN_SNOWFLAKE.RAW.RAW_ORDERS have the status completed?",
+    {"id": "completed_orders", "question": "How many orders are completed?",
      "sql": "SELECT COUNT(*) FROM LEARN_SNOWFLAKE.RAW.RAW_ORDERS WHERE STATUS = 'completed'"},
-    {"id": "customer_count", "question": "How many customers are in LEARN_SNOWFLAKE.RAW.RAW_CUSTOMERS?",
-     "sql": "SELECT COUNT(*) FROM LEARN_SNOWFLAKE.RAW.RAW_CUSTOMERS"},
-    {"id": "credit_card_total", "question": "What is the total of the credit_card payments in dollars?",
+    {"id": "shipped_orders", "question": "How many orders have shipped?",
+     "sql": "SELECT COUNT(*) FROM LEARN_SNOWFLAKE.RAW.RAW_ORDERS WHERE STATUS = 'shipped'"},
+    {"id": "credit_card_total", "question": "What is the total of the credit card payments, in dollars?",
      "sql": "SELECT SUM(AMOUNT)::FLOAT / 100 FROM LEARN_SNOWFLAKE.RAW.RAW_PAYMENTS WHERE PAYMENT_METHOD = 'credit_card'"},
-    {"id": "orders_with_payments", "question": "How many different orders have at least one payment?",
-     "sql": "SELECT COUNT(DISTINCT O.ID) FROM LEARN_SNOWFLAKE.RAW.RAW_ORDERS O JOIN LEARN_SNOWFLAKE.RAW.RAW_PAYMENTS P ON P.ORDER_ID = O.ID"},
+    {"id": "completed_orders_paid_by_card", "question": "How many completed orders were paid by credit card?",
+     "sql": "SELECT COUNT(DISTINCT O.ID) FROM LEARN_SNOWFLAKE.RAW.RAW_ORDERS O JOIN LEARN_SNOWFLAKE.RAW.RAW_PAYMENTS P ON P.ORDER_ID = O.ID WHERE O.STATUS = 'completed' AND P.PAYMENT_METHOD = 'credit_card'"},
     {"id": "completed_order_revenue", "question": "What is the total payment amount in dollars for orders with the status completed?",
      "sql": "SELECT SUM(P.AMOUNT)::FLOAT / 100 FROM LEARN_SNOWFLAKE.RAW.RAW_ORDERS O JOIN LEARN_SNOWFLAKE.RAW.RAW_PAYMENTS P ON P.ORDER_ID = O.ID WHERE O.STATUS = 'completed'"},
 ]

@@ -32,8 +32,10 @@ blocked. A statement from a reply that stopped on the budget did not run, so it 
 listed. describe_table calls are not listed.
 
 The live check asks for the credit card total in dollars and expects 871 in the answer and
-stop end_turn. The agent finds 87100 in cents: that is the sentence about cents. If the
-answer has no 871 in it, Claude worded it differently; press v again.
+stop end_turn. It only looks for 871, so an answer of 87100 would pass too: the fixed
+check is what requires your system prompt to say amounts are in cents, so read the live
+answer yourself. If the answer has no 871 in it, Claude worded it differently; press v
+again.
 
 `client` is an anthropic.Anthropic client and `conn` a Snowflake connection. The checker
 passes in fakes first, then real ones. You can also run it yourself:

@@ -18,6 +18,12 @@ SUM_SQL = "SELECT SUM(AMOUNT) AS CENTS FROM LEARN_SNOWFLAKE.RAW.RAW_PAYMENTS WHE
 COUNT_SQL = "SELECT COUNT(*) AS N FROM LEARN_SNOWFLAKE.RAW.RAW_ORDERS"
 DESCRIBE_SQL = "DESCRIBE TABLE LEARN_SNOWFLAKE.RAW.RAW_ORDERS"
 DELETE_SQL = "DELETE FROM LEARN_SNOWFLAKE.RAW.RAW_PAYMENTS"
+MISSING_SQL = "SELECT COUNT(*) AS N FROM LEARN_SNOWFLAKE.RAW.RAW_ORDER"
+
+
+class ProgrammingError(Exception):
+    """Stands in for snowflake.connector.errors.ProgrammingError."""
+
 
 SCHEMA_ROWS = [
     ("RAW_CUSTOMERS", "ID", "NUMBER"),
@@ -32,6 +38,7 @@ RESULTS = {
     SUM_SQL: (["CENTS"], [(87100,)]),
     COUNT_SQL: (["N"], [(99,)]),
     DESCRIBE_SQL: (["name", "type"], [("ID", "NUMBER(38,0)"), ("STATUS", "VARCHAR(16777216)")]),
+    MISSING_SQL: ProgrammingError("Object 'LEARN_SNOWFLAKE.RAW.RAW_ORDER' does not exist or not authorized."),
 }
 SETUP = ("USE ", "ALTER SESSION", "SELECT CURRENT_ROLE", "SHOW PARAMETERS")
 
@@ -103,6 +110,7 @@ def test_schema_context_reads_the_raw_schema_in_table_then_position_order(fake_c
     print(f"OUTPUT: schema_context ran {conn.executed!r}", flush=True)
     assert len(conn.executed) == 1 and "LEARN_SNOWFLAKE.INFORMATION_SCHEMA.COLUMNS" in sql, "Read LEARN_SNOWFLAKE.INFORMATION_SCHEMA.COLUMNS, with one query."
     assert re.search(r"TABLE_SCHEMA\s*=\s*'RAW'", sql), "Only the RAW schema: WHERE TABLE_SCHEMA = 'RAW'."
+    assert re.search(r"SELECT\s+TABLE_NAME\s*,\s*COLUMN_NAME\s*,\s*DATA_TYPE", sql), "Select TABLE_NAME, COLUMN_NAME, DATA_TYPE, in that order."
     order = sql.split("ORDER BY")[-1] if "ORDER BY" in sql else ""
     assert "TABLE_NAME" in order and "ORDINAL_POSITION" in order and order.index("TABLE_NAME") < order.index("ORDINAL_POSITION"), (
         "ORDER BY TABLE_NAME, ORDINAL_POSITION, so every table's columns come in the order of the table."
@@ -202,6 +210,28 @@ def test_every_result_of_a_turn_goes_in_one_message_and_sql_keeps_the_order(fake
     assert [r["tool_use_id"] for r in messages[2]["content"]] == ["toolu_count", "toolu_describe", "toolu_sum"]
     assert messages[1]["content"] == both.content, "Append reply.content unchanged as the assistant message."
     assert result["sql"] == [COUNT_SQL, SUM_SQL]
+
+
+def test_a_failing_query_and_an_unknown_tool_are_error_results(fake_client, fake_conn):
+    both = SimpleNamespace(
+        content=[
+            SimpleNamespace(type="tool_use", id="toolu_bad", name="run_sql", input={"sql": MISSING_SQL}),
+            SimpleNamespace(type="tool_use", id="toolu_x", name="drop_table", input={}),
+        ],
+        stop_reason="tool_use",
+        usage=SimpleNamespace(input_tokens=100, output_tokens=20),
+    )
+    client = fake_client([both, text_response("That table does not exist.")])
+    result = _answer(client, fake_conn(_answer_sql))
+    failed, unknown = client.calls[1]["messages"][-1]["content"]
+    print(f"OUTPUT: failing query {failed!r}, unknown tool {unknown!r}", flush=True)
+    assert result["stop"] == "end_turn" and result["sql"] == [MISSING_SQL], "A tool that raises must not end the run."
+    assert failed["tool_use_id"] == "toolu_bad" and failed.get("is_error") is True and failed["content"].startswith("ProgrammingError: "), (
+        'A tool that raises is still a result: content f"{type(e).__name__}: {e}", is_error True.'
+    )
+    assert unknown["tool_use_id"] == "toolu_x" and unknown.get("is_error") is True and "drop_table" in unknown["content"], (
+        "An unknown tool is an error tool_result that names the tool."
+    )
 
 
 def test_max_turns_stops_the_loop(fake_client, fake_conn):

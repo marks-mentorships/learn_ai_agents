@@ -76,6 +76,7 @@ def test_evaluate_builds_the_cases_and_runs_the_agent_on_every_question(fake_con
     client, conn = object(), _conn(fake_conn)
     report = _evaluate(client, conn)
     print(f"OUTPUT: {report['passed']}/{report['total']} passed, questions {[q for _, _, q in calls]!r}", flush=True)
+    assert calls, "Pass agent=... to run_evals: a function that calls answer()."
     assert [q for _, _, q in calls] == [c["question"] for c in module.CASES], "Ask every question, unchanged, in the order of CASES."
     assert all(c is client and n is conn for c, n, _ in calls), "Pass client and conn through to answer()."
     assert (report["passed"], report["total"], report["pass_rate"]) == (len(module.CASES), len(module.CASES), 1.0)

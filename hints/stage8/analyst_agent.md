@@ -100,4 +100,4 @@ def answer(client, conn, question: str, max_turns: int = 8, max_total_tokens: in
     return {"answer": _text(reply) if reply else "", "sql": statements, "turns": max_turns, "stop": "max_turns", "tokens": tokens}
 ```
 
-The live check asks for the credit card total in dollars and expects `871` in the answer and `end_turn`. The table holds 87100 cents, and the sentence about cents in the system prompt is what turns it into 871. If the answer words it differently, press `v` again.
+The live check asks for the credit card total in dollars and expects `871` in the answer and `end_turn`. The table holds 87100 cents, and the sentence about cents in the system prompt is what should turn it into 871. The live check only looks for `871` in the answer, so `87100` would pass it too: the fixed check is what requires the sentence about cents, and you should read the answer yourself. If the answer words it differently, press `v` again.

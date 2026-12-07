@@ -10,7 +10,7 @@ Build a **data analyst agent** for `LEARN_SNOWFLAKE.RAW`. A person types a quest
 
 1. **Know the data.** It starts each run with a map of the tables and columns, and with the one fact the column names do not say: amounts are in cents.
 2. **Use tools.** `run_sql` and `describe_table`, in a loop that stops on an answer, on `max_turns` or on a token budget.
-3. **Stay inside guardrails.** Every statement goes through `check_sql`, and runs as `LEARN_READER` with secondary roles `NONE`, a timeout and a query tag, set once by `prepare`.
+3. **Stay inside guardrails.** Every `run_sql` statement goes through `check_sql`, and runs as `LEARN_READER` with secondary roles `NONE`, a timeout and a query tag, set once by `prepare`.
 4. **Show its work.** It returns the SQL it tried, blocked statements included.
 5. **Be measured.** A set of cases with known answers, one of them a join, and a pass rate you can compare before and after a change.
 
@@ -44,7 +44,7 @@ Snowflake's `COLUMNS` view "only displays objects for which the current role for
 
 The map goes in the system prompt, once, before the loop. The system prompt is the right place: it is the same on every call, and it is the instruction part of the request ([Messages API](https://platform.claude.com/docs/en/api/messages)).
 
-The map has no units. `AMOUNT` holds `1000` for ten dollars, and nothing in the name says so. Ask "what is the total credit card payment in dollars?" without that fact and an agent that is otherwise right answers `87100`. So the system prompt says it in a sentence: every amount column is in cents. The live check expects `871` in the answer.
+The map has no units. `AMOUNT` holds `1000` for ten dollars, and nothing in the name says so. Ask "what is the total credit card payment in dollars?" without that fact and an agent that is otherwise right answers `87100`. So the system prompt says it in a sentence: every amount column is in cents. The fixed check requires that sentence in the system prompt. The live check only looks for `871` in the answer, so it would also pass an answer of `87100`: read the answer it prints.
 
 ## The loop, with a list of what it ran
 
@@ -81,7 +81,7 @@ Run `uv run python -m exercises.stage8.analyst_agent`, type a question, and pres
 
 The second file asks the agent six or so questions with answers you know, and counts the ones it gets right. `build_cases`, `grade` and `run_evals` are the Stage 7 code. You write two things.
 
-**The cases.** Cover different ways to be wrong: a plain count, a filter on a value, a total that needs the cents unit, and at least one **join**. A join is where an analyst agent fails in ways a single table never shows: it picks a wrong key, or counts an order twice because the order has two payments. A set of five single-table cases can pass at 5 of 5 and say nothing about that. Write the ground-truth SQL carefully: `COUNT(DISTINCT O.ID)` counts orders, `COUNT(*)` after a join counts payments.
+**The cases.** Cover different ways to be wrong: a plain count, a filter on a value, a total that needs the cents unit, and at least one **join**. A join is where an analyst agent fails in ways a single table never shows: it picks a wrong key, or counts an order twice because the order has two payments. A set of five single-table cases can pass at 5 of 5 and say nothing about that. Pick a join whose answer no single-table count gives: in the model set it is the number of completed orders paid by credit card, 37, while the nearest single-table counts are 51 and 55. Write the ground-truth SQL carefully: `COUNT(DISTINCT O.ID)` counts orders, `COUNT(*)` after a join counts payments. Also check the neighbours of each expected value: `grade` accepts a number within 1%, so with an expected 100 an answer of 99 passes, and a case on a small count such as 13 is stricter.
 
 **The wrapper.** `evaluate(client, conn)` runs `prepare`, builds the cases and calls `run_evals` with an `agent` that runs your `answer`. The same `run_evals` can later grade a different agent on the same cases, which is how you compare two versions.
 
@@ -95,7 +95,7 @@ When a case fails, read the answer, then the SQL the agent ran. Either the agent
 
 ## What the checks cost
 
-- `schema_context` and `evaluate` are checked first against fakes, free.
+- The fixed checks for all three functions run against fakes, free.
 - The live check for `answer` makes one real run: `prepare`, the schema query, then 2 to 4 calls to Claude and one or two queries on `LEARN_WH`. At the README prices for `claude-haiku-5-5` ($0.10 per million input tokens, $0.50 per million output tokens), a run of 3 calls with 5,000 input tokens between them and 900 output tokens costs 5,000 x $0.10 / 1,000,000 = $0.0005 plus 900 x $0.50 / 1,000,000 = $0.00045, about $0.001.
 - The live check for `evaluate` runs every case, and each case is one run like that, with a few more calls for a join. Six cases are about $0.006, and under $0.01 if the join cases take extra turns. Each case also runs its ground-truth query and the agent's queries on `LEARN_WH`, a few seconds from your trial credits.
 - Every time you change the prompt and run the set again, you pay that again. The budget in `answer` still caps each case.
@@ -111,7 +111,7 @@ When a case fails, read the answer, then the SQL the agent ran. Either the agent
 
 ## Walkthrough
 
-1. Open `exercises/stage8/analyst_agent.py`. The tools, `check_sql` and `prepare` are ready-made. Write `schema_context`, then `answer`. Press `v`. The fixed checks use a fake client and a fake connection. The live check asks for the credit card total in dollars and expects `871` and `end_turn`. If it is worded differently, press `v` again.
+1. Open `exercises/stage8/analyst_agent.py`. The tools, `check_sql` and `prepare` are ready-made. Write `schema_context`, then `answer`. Press `v`. The fixed checks use a fake client and a fake connection. The live check asks for the credit card total in dollars and expects `871` and `end_turn`. It only looks for `871` in the answer, so `87100` would pass too: the fixed check is what requires the cents sentence in your system prompt. If the answer is worded differently, press `v` again.
 2. Try the agent: `uv run python -m exercises.stage8.analyst_agent`. Ask something the eval does not cover, and read the SQL it prints.
 3. Open `exercises/stage8/analyst_eval.py`. The grader, `build_cases`, `run_evals` and the import of your `answer` are ready-made. Write `CASES` with at least 5 cases, one of them a join, then `evaluate`. Press `v`. The live check expects at least 4 cases passed.
 4. Read the `reason` of any case that failed, and the SQL the agent ran for it.
