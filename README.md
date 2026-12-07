@@ -4,7 +4,9 @@ An interactive, rustlings-style CLI for working with AI agents on data. You read
 
 ## Before you start
 
-This course queries Snowflake, so you need a Snowflake account with a connection named `learn`, the tables `RAW_CUSTOMERS`, `RAW_ORDERS` and `RAW_PAYMENTS` in `LEARN_SNOWFLAKE.RAW`, the warehouse `LEARN_WH` and the read-only role `LEARN_READER`. If you did the [Snowflake course](https://github.com/marks-mentorships/learn_snowflake) you already have these objects. Otherwise open a free trial and run `uv run ai-agents-learn setup` once from this folder: see [Setup](#setup).
+Previous course: [Learn Snowflake](https://github.com/marks-mentorships/learn_snowflake).
+
+This course queries Snowflake, so you need a Snowflake account with a connection named `learn`, the tables `RAW_CUSTOMERS`, `RAW_ORDERS` and `RAW_PAYMENTS` in `LEARN_SNOWFLAKE.RAW`, the warehouse `LEARN_WH` and the read-only role `LEARN_READER`. If you did the Snowflake course you already have these objects. Otherwise open a free trial and run `uv run ai-agents-learn setup` once from this folder: see [Setup](#setup).
 
 Stage 4 needs `LEARN_READER`, granted to `LEARN_ROLE`. Stages 2 and 3 need only the tables. The Cortex Code lesson uses the same `learn` connection.
 
@@ -34,8 +36,8 @@ You also need an Anthropic API key from the [Claude Console](https://platform.cl
 **1. Clone the repo and open the course folder:**
 
 ```bash
-git clone https://github.com/marks-mentorships/learn-data.git
-cd learn-data/ai-agents
+git clone https://github.com/marks-mentorships/learn_ai_agents.git
+cd learn_ai_agents
 code .
 ```
 
@@ -63,6 +65,35 @@ AGENT_MODEL=claude-haiku-5-5
 `.env` is in `.gitignore`. Never commit it, and never paste the key into an exercise file or a chat.
 
 `AGENT_MODEL` picks the model for the live checks. The default is `claude-haiku-5-5`, which is fast and cheap. Leave it as it is unless you want to try another model.
+
+**4. Set up Snowflake.** Skip this step if you did the [Snowflake course](https://github.com/marks-mentorships/learn_snowflake) and kept its `learn` connection and objects.
+
+Open a free [Snowflake trial](https://signup.snowflake.com/). The lesson [Sign up and connect](https://github.com/marks-mentorships/learn_snowflake/blob/main/lessons/stage0/sign_up.md) in the Snowflake course walks through the sign-up and finding your account identifier. Then create `~/.snowflake/connections.toml` with a block named `learn`:
+
+```toml
+[learn]
+account = "myorg-myaccount"
+user = "YOUR_USER_NAME"
+password = "YOUR_PASSWORD"
+authenticator = "username_password_mfa"
+warehouse = "COMPUTE_WH"
+```
+
+Make the file private:
+
+```bash
+chmod 600 ~/.snowflake/connections.toml
+```
+
+The file lives in your home folder. Never copy it into the course folder and never commit it. To use a different connection name, set `SNOWFLAKE_CONNECTION=othername`. The default is `learn`. If your login uses MFA, read the token caching note under [How exercises work](#how-exercises-work), or each check will ask for an approval.
+
+Then build the course's Snowflake objects, once, from this folder:
+
+```bash
+uv run ai-agents-learn setup
+```
+
+`setup` runs `setup/snowflake.sql` as `ACCOUNTADMIN`. It creates the role `LEARN_ROLE`, a resource monitor `LEARN_MONITOR` (10 credits), the warehouse `LEARN_WH` (XSMALL), the database `LEARN_SNOWFLAKE` with the schemas `WORK` and `RAW`, the read-only role `LEARN_READER`, and the tables `RAW_CUSTOMERS` (100 rows), `RAW_ORDERS` (99) and `RAW_PAYMENTS` (113), loaded from `data/`. It is safe to run again, and it leaves the same row counts after the Snowflake course's own setup. If a statement fails, it prints that statement and the error.
 
 ## Running
 
@@ -110,6 +141,7 @@ uv run ai-agents-learn list            # list every item and its status
 uv run ai-agents-learn curriculum      # open the full curriculum in your browser
 uv run ai-agents-learn quiz            # run the quiz for every stage
 uv run ai-agents-learn reset-progress  # reset progress only
+uv run ai-agents-learn setup           # create the Snowflake objects and data (run once)
 uv run ai-agents-learn reset           # reset progress and restore every exercise file
 ```
 
@@ -182,3 +214,11 @@ In Stage 4, only `token_budget` calls Claude. It usually makes 3 calls with abou
 In Stage 5, only `mcp_agent` calls Claude. It usually makes 2 or 3 calls, and its tool list, which now comes from your server's docstrings, is about the size of Stage 4's. Say 3 calls with 4,000 input tokens between them and 900 output tokens: 4,000 x $0.10 / 1,000,000 = $0.0004 for input plus 900 x $0.50 / 1,000,000 = $0.00045 for output, under $0.001 per check, or about 1,100 checks for one dollar. `mcp_server` and `mcp_client` cost nothing on your Anthropic account. Each `mcp_client` and `mcp_agent` check opens one Snowflake connection through the server, which uses a few seconds of `LEARN_WH` from your trial credits.
 
 A failing fixed check costs nothing, because no call is made. If you change `AGENT_MODEL` to a larger model, each check costs more.
+
+## License
+
+The code is MIT licensed, see `LICENSE`. The lessons, hints, quizzes and drawings are CC BY 4.0, see `docs/CONTENT-LICENSE.md`.
+
+## Credits
+
+Written by Mark Pham, https://github.com/MarkPhamm. The shared course engine, the CLI and verifiers, was co-written with Vu Trinh. This course moved here from the `learn-data` repository.
