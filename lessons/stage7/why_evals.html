@@ -66,9 +66,10 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 <li><strong>The agent never sees <code>sql</code> or <code>expected</code>.</strong> Only the <code>question</code> goes to it. If the agent could see the answer, you would be testing whether it can copy.</li>
 <li><strong>One value per case.</strong> <code>expected</code> is the first column of the first row. A question with a list as an answer needs a different grader, so start with counts and totals.</li>
 </ul>
-<h3>Numbers that come back as text</h3>
+<h3>Numbers that come back as <code>Decimal</code></h3>
 <p>The ready-made <code>_json_value</code> from Stage 2 turns any value that is not <code>None</code>, text, a number or a bool into text with <code>str()</code>. Snowflake returns <code>COUNT(*)</code> as a Python <code>int</code>, so that is fine. But <code>SUM(AMOUNT) / 100</code> is a <code>NUMBER</code> with decimals, which comes back as a <code>Decimal</code>, and <code>str(Decimal("871.00"))</code> is the text <code>"871.00"</code>. Then <code>expected</code> is a string, and the grader would look for the letters <code>871.00</code> in the answer instead of comparing numbers. If the agent says &ldquo;$871&rdquo; it fails.</p>
-<p>Cast the result in the SQL, so it stays a number:</p>
+<p>So <code>build_cases</code> converts a <code>Decimal</code> before it calls <code>_json_value</code>: an <code>int</code> when the value is whole (<code>Decimal("871.00")</code> becomes <code>871</code>), a <code>float</code> otherwise (<code>Decimal("87.10")</code> becomes <code>87.1</code>). The ground truth stays a number whatever the SQL returns.</p>
+<p>You can also cast in the SQL, which keeps the result a plain number from the start. It is a tip, not a requirement:</p>
 <pre><code class="language-sql">SELECT SUM(AMOUNT)::FLOAT / 100 FROM LEARN_SNOWFLAKE.RAW.RAW_PAYMENTS WHERE PAYMENT_METHOD = 'credit_card'
 </code></pre>
 <p>The <code>amount</code> column in this course is in cents, so <code>/ 100</code> gives dollars, and the question says &ldquo;in dollars&rdquo; so the agent and the case agree on the unit. A case whose question and SQL use different units fails a correct agent every time.</p>
@@ -85,7 +86,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 <ul>
 <li><strong>Typing the expected answer.</strong> It goes stale and hides real regressions behind false alarms.</li>
 <li><strong>Skipping <code>check_sql</code>.</strong> Case SQL is still SQL that runs on your account.</li>
-<li><strong>Forgetting the cast.</strong> A <code>Decimal</code> becomes text, and the case turns into a string match.</li>
+<li><strong>Leaving a <code>Decimal</code> as text.</strong> Convert it to a number before <code>_json_value</code>, or the case turns into a string match.</li>
 <li><strong>Mixing units.</strong> Cents in the SQL, dollars in the question.</li>
 <li><strong>Duplicate ids.</strong> The report names cases by <code>id</code>.</li>
 </ul>

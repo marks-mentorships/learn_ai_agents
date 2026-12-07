@@ -61,6 +61,7 @@ def test_expected_is_the_first_cell_of_the_first_row(fake_conn):
         {"id": "first", "question": "q1", "sql": "SELECT 7, 8 FROM LEARN_SNOWFLAKE.RAW.RAW_ORDERS"},
         {"id": "text", "question": "q2", "sql": "SELECT 'completed', 1 FROM LEARN_SNOWFLAKE.RAW.RAW_ORDERS"},
         {"id": "money", "question": "q3", "sql": "SELECT SUM(AMOUNT) / 100 FROM LEARN_SNOWFLAKE.RAW.RAW_PAYMENTS"},
+        {"id": "cents", "question": "q6", "sql": "SELECT SUM(AMOUNT) / 1000 FROM LEARN_SNOWFLAKE.RAW.RAW_PAYMENTS"},
         {"id": "none", "question": "q4", "sql": "SELECT NULL FROM LEARN_SNOWFLAKE.RAW.RAW_ORDERS"},
         {"id": "empty", "question": "q5", "sql": "SELECT ID FROM LEARN_SNOWFLAKE.RAW.RAW_ORDERS WHERE 1 = 0"},
     ]
@@ -68,14 +69,17 @@ def test_expected_is_the_first_cell_of_the_first_row(fake_conn):
         cases[0]["sql"]: (["A", "B"], [(7, 8), (9, 10)]),
         cases[1]["sql"]: (["A", "B"], [("completed", 1)]),
         cases[2]["sql"]: (["S"], [(Decimal("871.00"),)]),
-        cases[3]["sql"]: (["N"], [(None,)]),
-        cases[4]["sql"]: (["ID"], []),
+        cases[3]["sql"]: (["N"], [(Decimal("87.100"),)]),
+        cases[4]["sql"]: (["N"], [(None,)]),
+        cases[5]["sql"]: (["ID"], []),
     }
     built = _build(fake_conn(results), cases)
     print(f"OUTPUT: expected {[(c['id'], c['expected']) for c in built]!r}", flush=True)
-    assert [c["expected"] for c in built] == [7, "completed", "871.00", None, None], (
-        "expected is the first column of the first row, through _json_value (a Decimal becomes text); None if there is no row."
+    expected = [c["expected"] for c in built]
+    assert expected == [7, "completed", 871, 87.1, None, None], (
+        "expected is the first column of the first row; a Decimal becomes an int when whole and a float otherwise; None if there is no row."
     )
+    assert type(expected[2]) is int and type(expected[3]) is float, "Convert a Decimal to a number, not to text."
 
 
 def test_a_blocked_sql_raises_naming_the_case(fake_conn):

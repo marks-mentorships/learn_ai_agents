@@ -15,11 +15,18 @@ if not allowed:
     raise ValueError(f"case {case['id']!r} is blocked: {reason}")
 cur.execute(case["sql"])
 row = cur.fetchone()          # None when the query returns no row
-expected = _json_value(row[0]) if row else None
-built.append({**case, "expected": expected})
+value = row[0] if row else None
+built.append({**case, "expected": _json_value(value)})
 ```
 
-Close the cursor in a `finally`. For a total in dollars, cast in the SQL: `SUM(AMOUNT)::FLOAT / 100`. Without the cast, the division gives a NUMBER with decimals, which Snowflake returns as a Decimal, and `_json_value` turns a Decimal into the text `"871.00"`, which the grader would then match as text instead of as a number.
+Close the cursor in a `finally`. For a total in dollars, `SUM(AMOUNT) / 100` is a NUMBER with decimals, and Snowflake returns it as a `Decimal`. `_json_value` would turn a `Decimal` into text (`"871.00"`), and the grader would then match it as text. So convert it before `_json_value` (`Decimal` is already imported in the scaffold):
+
+```python
+if isinstance(value, Decimal):
+    value = int(value) if value == int(value) else float(value)
+```
+
+A `::FLOAT` cast in the SQL, as in `SUM(AMOUNT)::FLOAT / 100`, also gives a plain number, but your code does not depend on it.
 
 ## Hint 3
 
@@ -50,7 +57,10 @@ def build_cases(conn, cases=CASES) -> list[dict]:
                 raise ValueError(f"case {case['id']!r} is blocked: {reason}")
             cur.execute(case["sql"])
             row = cur.fetchone()
-            built.append({**case, "expected": _json_value(row[0]) if row else None})
+            value = row[0] if row else None
+            if isinstance(value, Decimal):
+                value = int(value) if value == int(value) else float(value)
+            built.append({**case, "expected": _json_value(value)})
     finally:
         cur.close()
     return built

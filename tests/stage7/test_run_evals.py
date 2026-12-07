@@ -4,6 +4,7 @@ fake connection: no network, no Snowflake, no key."""
 import importlib
 import inspect
 import os
+from decimal import Decimal
 
 import pytest
 
@@ -145,3 +146,14 @@ def test_run_default_builds_the_cases_and_runs_the_agent(fake_client, fake_conn)
     print(f"OUTPUT: {report['passed']}/{report['total']} passed", flush=True)
     assert (report["passed"], report["total"]) == (3, 3)
     assert [call["messages"][0]["content"] for call in client.calls] == [case["question"] for case in module.CASES]
+
+
+def test_a_decimal_ground_truth_stays_a_number_the_grader_can_compare(fake_conn):
+    sql = "SELECT SUM(AMOUNT) / 100 FROM LEARN_SNOWFLAKE.RAW.RAW_PAYMENTS WHERE PAYMENT_METHOD = 'credit_card'"
+    conn = fake_conn({sql: (["S"], [(Decimal("871.00"),)])})
+    built = module.build_cases(conn, [{"id": "total", "question": "q", "sql": sql}])
+    expected = built[0]["expected"]
+    verdict = module.grade("The total is $871.", expected)
+    print(f"OUTPUT: expected {expected!r}, grade {verdict!r}", flush=True)
+    assert expected == 871 and type(expected) is int, "A whole Decimal becomes an int, so expected is a number."
+    assert verdict["passed"] is True

@@ -1,6 +1,7 @@
 import json
 import os
 import re
+from decimal import Decimal
 
 SYSTEM = (
     "You are a Snowflake analyst. Answer questions about data in Snowflake by calling the tools. "
@@ -255,7 +256,10 @@ def build_cases(conn, cases=CASES) -> list[dict]:
                 raise ValueError(f"case {case['id']!r} is blocked: {reason}")
             cur.execute(case["sql"])
             row = cur.fetchone()
-            built.append({**case, "expected": _json_value(row[0]) if row else None})
+            value = row[0] if row else None
+            if isinstance(value, Decimal):
+                value = int(value) if value == int(value) else float(value)
+            built.append({**case, "expected": _json_value(value)})
     finally:
         cur.close()
     return built

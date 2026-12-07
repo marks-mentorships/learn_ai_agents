@@ -47,11 +47,13 @@ The rules for the SQL are the ones from Stage 4:
 - **The agent never sees `sql` or `expected`.** Only the `question` goes to it. If the agent could see the answer, you would be testing whether it can copy.
 - **One value per case.** `expected` is the first column of the first row. A question with a list as an answer needs a different grader, so start with counts and totals.
 
-### Numbers that come back as text
+### Numbers that come back as `Decimal`
 
 The ready-made `_json_value` from Stage 2 turns any value that is not `None`, text, a number or a bool into text with `str()`. Snowflake returns `COUNT(*)` as a Python `int`, so that is fine. But `SUM(AMOUNT) / 100` is a `NUMBER` with decimals, which comes back as a `Decimal`, and `str(Decimal("871.00"))` is the text `"871.00"`. Then `expected` is a string, and the grader would look for the letters `871.00` in the answer instead of comparing numbers. If the agent says "$871" it fails.
 
-Cast the result in the SQL, so it stays a number:
+So `build_cases` converts a `Decimal` before it calls `_json_value`: an `int` when the value is whole (`Decimal("871.00")` becomes `871`), a `float` otherwise (`Decimal("87.10")` becomes `87.1`). The ground truth stays a number whatever the SQL returns.
+
+You can also cast in the SQL, which keeps the result a plain number from the start. It is a tip, not a requirement:
 
 ```sql
 SELECT SUM(AMOUNT)::FLOAT / 100 FROM LEARN_SNOWFLAKE.RAW.RAW_PAYMENTS WHERE PAYMENT_METHOD = 'credit_card'
@@ -74,7 +76,7 @@ The `amount` column in this course is in cents, so `/ 100` gives dollars, and th
 
 - **Typing the expected answer.** It goes stale and hides real regressions behind false alarms.
 - **Skipping `check_sql`.** Case SQL is still SQL that runs on your account.
-- **Forgetting the cast.** A `Decimal` becomes text, and the case turns into a string match.
+- **Leaving a `Decimal` as text.** Convert it to a number before `_json_value`, or the case turns into a string match.
 - **Mixing units.** Cents in the SQL, dollars in the question.
 - **Duplicate ids.** The report names cases by `id`.
 

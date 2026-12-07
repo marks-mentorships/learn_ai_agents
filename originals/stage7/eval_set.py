@@ -11,14 +11,16 @@ first row, such as a COUNT(*). Ids are unique. Two ids are required:
     completed_orders orders with the status 'completed'
 Look at the data first, with the tools from earlier stages, so you know the tables and
 the status values. The tables are RAW_CUSTOMERS, RAW_ORDERS and RAW_PAYMENTS.
-Snowflake returns a NUMBER with decimals, such as SUM(AMOUNT) / 100, as a Decimal, and
-_json_value turns a Decimal into text. Cast such a result with ::FLOAT so it stays a number.
+A ::FLOAT cast, as in SUM(AMOUNT)::FLOAT / 100, also keeps a result a plain number.
 
 TASK 2: write build_cases(conn, cases=CASES) -> list[dict]. For every case, run
 check_sql on its sql. If it is blocked, raise ValueError with the case id in the
 message and run nothing for that case. Otherwise run the sql and return the cases, each
-with an "expected" key added: the first column of the first row, converted with
-_json_value (None when the query returns no row). Keep every other key as it was.
+with an "expected" key added: the first column of the first row (None when the query
+returns no row). A Decimal, which Snowflake returns for a NUMBER with decimals such as
+SUM(AMOUNT) / 100, becomes an int when it is a whole number and a float otherwise, so
+that expected stays a number. Then convert the value with _json_value. Keep every other
+key as it was.
 
 The live check calls summary(conn), which runs prepare, then your build_cases, on your
 real Snowflake connection. It expects order_count to be 99 and at least 5 cases. Only
@@ -29,6 +31,7 @@ Lesson: lessons/stage7/why_evals.html
 """
 
 import re
+from decimal import Decimal
 
 
 ALLOWED_FIRST_WORDS = {"SELECT", "WITH", "SHOW", "DESCRIBE", "DESC", "EXPLAIN"}
