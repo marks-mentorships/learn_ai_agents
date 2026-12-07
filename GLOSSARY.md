@@ -1,6 +1,6 @@
-# Learn Data
+# Glossary
 
-Free, hands-on data courses. Each course runs in the learner's terminal: they write the code, a checker runs it, and they fix it until it passes.
+Terms used in this course and its docs. The course runs in the learner's terminal: they write the code, a checker runs it, and they fix it until it passes.
 
 ## Courses
 
