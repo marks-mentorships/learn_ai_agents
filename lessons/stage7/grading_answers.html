@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Grading answers</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Grading answers</h1>
+<blockquote>
+<p><strong>Before you start.</strong> The Stage 7 live check for <code>run_evals</code> calls Claude and Snowflake, so it needs the same setup as Stage 4: <code>ANTHROPIC_API_KEY</code> in <code>.env</code> in the course folder, and the Snowflake objects from the Snowflake course or <code>uv run ai-agents-learn setup</code>. The <code>grade</code> exercise needs neither.</p>
+</blockquote>
+<p>Your cases hold the true answer. The agent answers in a sentence. Something has to decide whether the sentence is right. That is the <strong>grader</strong>.</p>
+<h2>Three ways to grade</h2>
+<p><strong>Exact match.</strong> The answer equals the expected text, after you lower-case and trim it. Anthropic&rsquo;s eval guide shows this for classification, where the answer is one label (<a href="https://platform.claude.com/docs/en/test-and-evaluate/develop-tests">Define success criteria and build evaluations</a>). It is fast, free and strict. For your agent it is too strict: &ldquo;There are 99 orders.&rdquo; and &ldquo;99&rdquo; and &ldquo;I found 99 orders in RAW_ORDERS.&rdquo; are all right, and only one of them equals <code>99</code>.</p>
+<p><strong>Check the fact.</strong> Find what you are looking for in the answer and compare it. This is what <code>grade</code> does:</p>
+<ul>
+<li><strong>Text.</strong> <code>expected</code> is a string such as <code>completed</code>: pass when it is in the answer, ignoring case.</li>
+<li><strong>Numbers.</strong> <code>expected</code> is a number: pull every number out of the answer, and pass when any is close enough. The pattern in the scaffold accepts thousands separators (<code>1,234</code>), decimals and a leading minus. &ldquo;Close enough&rdquo; means within 1% of <code>expected</code>, or within 0.01, whichever is larger.</li>
+</ul>
+<p>Why a tolerance? An agent that answers <code>871</code> for <code>871.0</code>, or <code>$870.99</code>, got the fact right. For a count, 1% is generous: 1% of 99 is 0.99, so 98 and 100 both fail, which is what you want. For a total of 87,100 it allows a difference of 871, which may be too loose for your data. The tolerance is a choice you make for each question, and a tolerance you widen to make a case pass means the eval stopped telling you something.</p>
+<p>The weakness: <code>any</code> number. &ldquo;I counted 5 orders in March and 99 in total&rdquo; passes for 99, and so would &ldquo;98 orders, and 99 is not right&rdquo;. A fact grader is fooled by an answer that contains the right number in the wrong sentence. With short one-sentence answers, which your system prompt asks for, that is rare, and the report shows you the answer, so you can see it when it happens.</p>
+<p><strong>LLM-as-judge.</strong> Ask a second model call to read the question, the expected answer and the agent&rsquo;s answer, and say pass or fail. This is for answers that have no single number or phrase: a summary, a tone, whether an explanation is correct. It needs a prompt like this one, shown here as an example only. This course does not run it:</p>
+<pre><code class="language-text">You grade an answer to a question about a database.
+Question: {question}
+Expected: {expected}
+Answer: {answer}
+Does the answer state the expected fact, with no wrong facts added?
+Reply with exactly PASS or FAIL, then one sentence of reason.
+</code></pre>
+<p>A judge costs one more call per case. It can be wrong in its own way, so it is itself something to check on a few cases you know. Anthropic&rsquo;s guide adds that it is generally best to grade with a different model from the one that wrote the output. When a fact grader can do the job, as it can for counts and totals, use it: it is free, it gives the same result every time and it can be tested with a table of cases, like your fixed test.</p>
+<h2>The shape of a grade</h2>
+<p><code>grade(answer, expected)</code> returns a dict:</p>
+<pre><code class="language-python">{&quot;passed&quot;: True,  &quot;reason&quot;: &quot;found 99, expected 99&quot;}
+{&quot;passed&quot;: False, &quot;reason&quot;: &quot;no number within 1% of 99 in the answer (numbers found: 98)&quot;}
+</code></pre>
+<p>The <code>reason</code> is for you, later, reading a failure. A bare <code>False</code> tells you nothing. Two inputs always fail, with a reason that says why: an <code>expected</code> of <code>None</code> (the case&rsquo;s query returned no row, so there is nothing to compare with) and an empty answer (the run stopped before the agent said anything, for example on <code>stop: "budget"</code>).</p>
+<h2>The runner</h2>
+<p><code>run_evals(client, conn, cases, agent=run_agent)</code> ties it together. For each case it calls <code>agent(client, conn, case["question"])</code> and grades the <code>answer</code> it gets back. Your Stage 4 token-budget agent is the default, with the guard, the budget and <code>prepare</code>. The <code>agent</code> argument is there so a test can pass in a stub that returns a fixed answer, and so you can later run the same cases on a different agent.</p>
+<pre><code class="language-python">{&quot;passed&quot;: 2, &quot;total&quot;: 3, &quot;pass_rate&quot;: 0.667,
+ &quot;results&quot;: [{&quot;id&quot;: &quot;order_count&quot;, &quot;question&quot;: &quot;...&quot;, &quot;expected&quot;: 99,
+              &quot;answer&quot;: &quot;There are 99 orders.&quot;, &quot;passed&quot;: True, &quot;reason&quot;: &quot;found 99, expected 99&quot;},
+             ...]}
+</code></pre>
+<h3>When the agent raises</h3>
+<p>A real run can fail in the middle: the API times out, a rate limit hits, a query the guard blocks comes up through your code. If <code>run_evals</code> lets that exception out, you lose the results of the cases that already ran, and a flaky network looks like a broken agent. So an exception becomes a result:</p>
+<pre><code class="language-python">{&quot;id&quot;: &quot;status&quot;, ..., &quot;answer&quot;: &quot;&quot;, &quot;passed&quot;: False, &quot;reason&quot;: &quot;error: RuntimeError: API timed out&quot;}
+</code></pre>
+<p>and the loop goes on. The case still counts in <code>total</code>, since a case that did not pass is not a pass. Put only the call to the agent inside the <code>try</code>. A typo in your own grading code should crash the run so you see it, not become a failed case.</p>
+<h2>Reading a failure</h2>
+<p>A failed case has one of three causes. Read the <code>answer</code> and the <code>reason</code> before you change anything:</p>
+<table>
+<thead>
+<tr>
+<th>What you see</th>
+<th>Likely cause</th>
+<th>What to change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The answer has a wrong number, and the agent&rsquo;s SQL used the wrong filter</td>
+<td>The agent is wrong</td>
+<td>The system prompt or the tool descriptions, then run all cases again</td>
+</tr>
+<tr>
+<td>The answer looks right, and <code>expected</code> or the question has a different unit or meaning</td>
+<td>The case is wrong</td>
+<td>The case</td>
+</tr>
+<tr>
+<td>The answer is right in words, and the grader says no, for example &ldquo;ninety-nine&rdquo;</td>
+<td>The grader is too strict</td>
+<td><code>grade</code>, with a new row in its test table</td>
+</tr>
+<tr>
+<td>A reason that starts with <code>error:</code></td>
+<td>The run broke, not the agent</td>
+<td>The cause named in the reason: key, quota, network, a blocked query</td>
+</tr>
+</tbody>
+</table>
+<p>Do not widen the tolerance or delete the case to turn the report green. An eval that only ever passes tells you nothing.</p>
+<h3>Noise</h3>
+<p>With 3 cases, one case changes the pass rate by 33 points. If the same agent scores 3 of 3 on Monday and 2 of 3 on Tuesday, you have not found a regression yet. Run the set again, and keep adding cases until a change of one case is a small change. The comparison that means something is the pass rate before and after your change, on the same cases, over several runs.</p>
+<h2>What a run costs</h2>
+<p>Each case is a full agent run, so each case costs about what the <code>token_budget</code> check cost. At the README prices for <code>claude-haiku-5-5</code> ($0.10 per million input tokens, $0.50 per million output tokens), a run of 3 calls with 4,000 input tokens between them and 900 output tokens, thinking included, costs 4,000 x $0.10 / 1,000,000 = $0.0004 plus 900 x $0.50 / 1,000,000 = $0.00045: about $0.00085 per case.</p>
+<p>The <code>run_default</code> live check asks 3 questions, so it costs about 3 x $0.00085 = $0.00255, under $0.003, or roughly 390 runs for one dollar. A set of 20 cases is about $0.017 per run. Every change you test with the full set costs that much again, which is why you run the set when you change something and not on every keystroke, and why the budget in <code>run_agent</code> still applies to each case. Each case also runs a few queries on <code>LEARN_WH</code>, which come from your trial credits. <code>grade</code> has no live check and costs nothing.</p>
+<h2>Common pitfalls</h2>
+<ul>
+<li><strong>Grading with exact match.</strong> Correct answers fail on wording.</li>
+<li><strong>Letting an exception end the run.</strong> One timeout throws away the other results.</li>
+<li><strong>Putting more than the agent call in the <code>try</code>.</strong> A bug in your grader becomes a quiet failure.</li>
+<li><strong>Dividing by zero.</strong> <code>pass_rate</code> is <code>0.0</code> when there are no cases.</li>
+<li><strong>Changing the question between the case and the agent.</strong> Pass <code>case["question"]</code> as it is.</li>
+<li><strong>Fixing the report instead of the cause.</strong> Read the answer first.</li>
+</ul>
+<h2>Walkthrough</h2>
+<ol>
+<li>Open <code>exercises/stage7/grade.py</code>. <code>NUMBER</code> is ready-made. Write <code>grade</code>. Press <code>v</code>. The fixed check passes a table of answers and expected values. There is no live check.</li>
+<li>Open <code>exercises/stage7/run_evals.py</code>. The agent, <code>grade</code>, <code>build_cases</code> and three cases are ready-made, and <code>run_default</code> builds the cases and runs them. Write <code>run_evals</code>. Press <code>v</code>. The live check runs <code>run_default</code> against your real Snowflake and Claude, and expects at least 2 of the 3 cases to pass. If it is 1 of 3, read the <code>reason</code> of each result: Claude may have worded an answer differently, and then you press <code>v</code> again.</li>
+</ol>
+</body>
+</html>

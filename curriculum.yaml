@@ -403,3 +403,66 @@ stages:
         type: lesson
         file: lessons/stage6/snowflake_intelligence.html
         quiz: quiz/stage6.yaml
+
+  - id: stage_7_evals
+    title: "Stage 7 — Evals"
+    items:
+      - id: why_evals
+        title: "Why evals"
+        type: lesson
+        file: lessons/stage7/why_evals.html
+        quiz: quiz/stage7.yaml
+
+      - id: eval_set
+        title: "Ground truth from SQL"
+        type: exercise
+        lesson:   lessons/stage7/why_evals.html
+        exercise: exercises/stage7/eval_set.py
+        original: originals/stage7/eval_set.py
+        hints:    hints/stage7/eval_set.md
+        quiz:     quiz/stage7.yaml
+        verifier: agent
+        agent_checks:
+          fixed: tests/stage7/test_eval_set.py
+          live:
+            - call: "exercises.stage7.eval_set:summary"
+              with: [snowflake]
+              expect:
+                equals: {order_count: 99}
+                at_least: {cases: 5}
+
+      - id: grading_answers
+        title: "Grading answers"
+        type: lesson
+        file: lessons/stage7/grading_answers.html
+        quiz: quiz/stage7.yaml
+
+      - id: grade
+        title: "Grade an answer"
+        type: exercise
+        lesson:   lessons/stage7/grading_answers.html
+        exercise: exercises/stage7/grade.py
+        original: originals/stage7/grade.py
+        hints:    hints/stage7/grade.md
+        quiz:     quiz/stage7.yaml
+        verifier: agent
+        agent_checks:
+          fixed: tests/stage7/test_grade.py
+
+      - id: run_evals
+        title: "Run the evals"
+        type: exercise
+        lesson:   lessons/stage7/grading_answers.html
+        exercise: exercises/stage7/run_evals.py
+        original: originals/stage7/run_evals.py
+        hints:    hints/stage7/run_evals.md
+        quiz:     quiz/stage7.yaml
+        verifier: agent
+        agent_checks:
+          fixed: tests/stage7/test_run_evals.py
+          live:
+            - call: "exercises.stage7.run_evals:run_default"
+              with: [client, snowflake]
+              expect:
+                keys: [passed, total, results]
+                at_least: {passed: 2}

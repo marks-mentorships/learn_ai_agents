@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Why evals</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Why evals</h1>
+<blockquote>
+<p><strong>Before you start.</strong> As in Stage 4, this needs <code>LEARN_SNOWFLAKE.RAW</code> and the role <code>LEARN_READER</code>. If you did the Snowflake course you already have them. Otherwise run <code>uv run ai-agents-learn setup</code> once from the course folder. The live check runs over <code>[learn]</code>, or over <code>[learn_svc]</code> if you set <code>SNOWFLAKE_CONNECTION=learn_svc</code> in <code>.env</code> in the course folder. This stage reuses the Stage 4 guard <code>check_sql</code> and the session <code>prepare</code>: they are ready-made in each exercise file.</p>
+</blockquote>
+<p>You have an agent that answered &ldquo;How many rows are in <code>RAW_ORDERS</code>?&rdquo; correctly. How do you know it will do so tomorrow, or after you change its prompt? Running it once and reading the answer is a test of one case on one day. An <strong>eval</strong> is the same idea made repeatable: a fixed set of questions with known answers, a grader and a runner that gives you a score.</p>
+<h2>Why one run is not enough</h2>
+<p><strong>The same question can come out differently.</strong> Claude picks its words, and often its SQL, fresh on each run. Two runs of &ldquo;How many orders are completed?&rdquo; can use <code>STATUS = 'completed'</code> once and a <code>LIKE</code> filter the next time, or answer in a sentence once and in a list the next. Your Stage 4 live check says so itself: &ldquo;If the answer has no 99 in it, Claude worded it differently; press <code>v</code> again.&rdquo; One pass proves little, and one fail may be luck.</p>
+<p><strong>A change can fix one thing and break another.</strong> You tighten the system prompt so the agent stops writing paragraphs. Now it answers in one short sentence, and it also stops calling <code>describe_table</code> before it writes SQL, so questions about a column it has not seen start to fail. You would not notice from the question you were testing. This is a <strong>regression</strong>: something that worked before no longer does. The only protection is to keep many questions and run all of them after every change.</p>
+<p>So an eval set is to an agent what a test suite is to code, with one difference. A code test either passes or fails. An agent eval gives you a <strong>pass rate</strong>, such as 5 of 6, and you compare that number before and after a change. Anthropic&rsquo;s guide on building evals makes the same points: tie your success criteria to the task, include edge cases, and prefer more questions that can be graded automatically over a few graded by hand (<a href="https://platform.claude.com/docs/en/test-and-evaluate/develop-tests">Define success criteria and build evaluations</a>).</p>
+<h2>The three parts</h2>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>What it does</th>
+<th>Where you build it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Cases</td>
+<td>A question and the true answer</td>
+<td><code>eval_set.py</code> (this lesson)</td>
+</tr>
+<tr>
+<td>Grader</td>
+<td>Decides if an answer matches the true answer</td>
+<td><code>grade.py</code> (next lesson)</td>
+</tr>
+<tr>
+<td>Runner</td>
+<td>Asks the agent every question and grades each answer</td>
+<td><code>run_evals.py</code> (next lesson)</td>
+</tr>
+</tbody>
+</table>
+<h2>Ground truth from SQL</h2>
+<p>Where does the true answer come from? You could type it in: <code>{"question": "How many orders?", "expected": 99}</code>. That works until someone loads one more row. Then your eval says the agent is wrong when it is right, and you trust the eval less every time it cries wolf. A typo does the same thing from day one.</p>
+<p>Your data already knows the answer. Write the query that gives it, and let Snowflake compute <code>expected</code>:</p>
+<pre><code class="language-python">CASES = [
+    {&quot;id&quot;: &quot;order_count&quot;,
+     &quot;question&quot;: &quot;How many orders are in LEARN_SNOWFLAKE.RAW.RAW_ORDERS?&quot;,
+     &quot;sql&quot;: &quot;SELECT COUNT(*) FROM LEARN_SNOWFLAKE.RAW.RAW_ORDERS&quot;},
+    ...
+]
+</code></pre>
+<p><code>build_cases(conn, cases)</code> runs each <code>sql</code> and returns the same dicts with one more key:</p>
+<pre><code class="language-python">{&quot;id&quot;: &quot;order_count&quot;, &quot;question&quot;: &quot;...&quot;, &quot;sql&quot;: &quot;...&quot;, &quot;expected&quot;: 99}
+</code></pre>
+<p>The rules for the SQL are the ones from Stage 4:</p>
+<ul>
+<li><strong>The SQL goes through <code>check_sql</code>.</strong> Your case list is code that runs queries on your account. A case with a <code>DELETE</code> in it is a bug, so <code>build_cases</code> raises a <code>ValueError</code> that names the case, and nothing runs. The session is also set up by <code>prepare(conn)</code> for <code>LEARN_READER</code> with secondary roles <code>NONE</code>, so the role says no even if the guard misses something.</li>
+<li><strong>The agent never sees <code>sql</code> or <code>expected</code>.</strong> Only the <code>question</code> goes to it. If the agent could see the answer, you would be testing whether it can copy.</li>
+<li><strong>One value per case.</strong> <code>expected</code> is the first column of the first row. A question with a list as an answer needs a different grader, so start with counts and totals.</li>
+</ul>
+<h3>Numbers that come back as text</h3>
+<p>The ready-made <code>_json_value</code> from Stage 2 turns any value that is not <code>None</code>, text, a number or a bool into text with <code>str()</code>. Snowflake returns <code>COUNT(*)</code> as a Python <code>int</code>, so that is fine. But <code>SUM(AMOUNT) / 100</code> is a <code>NUMBER</code> with decimals, which comes back as a <code>Decimal</code>, and <code>str(Decimal("871.00"))</code> is the text <code>"871.00"</code>. Then <code>expected</code> is a string, and the grader would look for the letters <code>871.00</code> in the answer instead of comparing numbers. If the agent says &ldquo;$871&rdquo; it fails.</p>
+<p>Cast the result in the SQL, so it stays a number:</p>
+<pre><code class="language-sql">SELECT SUM(AMOUNT)::FLOAT / 100 FROM LEARN_SNOWFLAKE.RAW.RAW_PAYMENTS WHERE PAYMENT_METHOD = 'credit_card'
+</code></pre>
+<p>The <code>amount</code> column in this course is in cents, so <code>/ 100</code> gives dollars, and the question says &ldquo;in dollars&rdquo; so the agent and the case agree on the unit. A case whose question and SQL use different units fails a correct agent every time.</p>
+<h3>Picking good cases</h3>
+<ul>
+<li><strong>Include more than counts.</strong> A filter (<code>STATUS = 'completed'</code>), a total across a join and a different table each fail in different ways.</li>
+<li><strong>Name the table in the question.</strong> <code>LEARN_SNOWFLAKE.RAW.RAW_ORDERS</code> in the question keeps the agent from guessing. Real users do not do this, so later you can add a harder version of the same case.</li>
+<li><strong>Watch for words with two meanings.</strong> &ldquo;Returned&rdquo; could mean <code>returned</code> only or also <code>return_pending</code>. If the question is ambiguous, an agent that picks the other meaning is not wrong, your case is.</li>
+<li><strong>Start with 5 to 10.</strong> Add a case each time you find a failure that your set did not catch.</li>
+</ul>
+<h2>What the check costs</h2>
+<p><code>eval_set</code> does not call Claude, so it costs nothing on your Anthropic account. The live check opens one Snowflake connection, runs <code>prepare</code> and one <code>COUNT(*)</code> or <code>SUM</code> per case, a few seconds of <code>LEARN_WH</code> from your trial credits.</p>
+<h2>Common pitfalls</h2>
+<ul>
+<li><strong>Typing the expected answer.</strong> It goes stale and hides real regressions behind false alarms.</li>
+<li><strong>Skipping <code>check_sql</code>.</strong> Case SQL is still SQL that runs on your account.</li>
+<li><strong>Forgetting the cast.</strong> A <code>Decimal</code> becomes text, and the case turns into a string match.</li>
+<li><strong>Mixing units.</strong> Cents in the SQL, dollars in the question.</li>
+<li><strong>Duplicate ids.</strong> The report names cases by <code>id</code>.</li>
+</ul>
+<h2>Walkthrough</h2>
+<ol>
+<li>Open <code>exercises/stage7/eval_set.py</code>. <code>check_sql</code>, <code>prepare</code>, <code>_json_value</code> and <code>summary</code> are ready-made. Write at least 5 cases in <code>CASES</code>, including <code>order_count</code> and <code>completed_orders</code>, then write <code>build_cases</code>. Press <code>v</code>.</li>
+<li>The live check calls <code>summary(conn)</code>, which runs <code>prepare</code> and your <code>build_cases</code>, and expects <code>order_count</code> to be 99 and at least 5 cases. If it is not 99, run your SQL in a worksheet and check the table name.</li>
+</ol>
+</body>
+</html>

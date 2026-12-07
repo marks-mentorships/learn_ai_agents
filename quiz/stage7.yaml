@@ -1,0 +1,71 @@
+topic: stage7
+questions:
+  - id: stage7_01
+    difficulty: easy
+    type: multiple_choice
+    prompt: "You change the system prompt and ask your agent one question once. It answers correctly. Why is that not enough to ship the change?"
+    options:
+      a: "Claude gives the same answer every time, so one run proves nothing new"
+      b: "The same question can come out differently on another run, and the change may have broken other questions, so you need many cases and a pass rate"
+      c: "Snowflake caches the first answer, so a second run would not test the new prompt"
+      d: "A system prompt only takes effect after 10 calls to the API"
+    answer: b
+    explanation: |
+      Two runs of the same question can pick different SQL or word the answer differently. A prompt change can also fix one question and break another. An eval set runs the same fixed cases before and after a change and compares the pass rates.
+    related_item: why_evals
+
+  - id: stage7_02
+    difficulty: medium
+    type: multiple_choice
+    prompt: "Why does build_cases get the expected answer by running SQL instead of having you type 99 into the case?"
+    options:
+      a: "Typed answers are not allowed in a list of cases"
+      b: "It makes each case run faster, because the agent can reuse the query result"
+      c: "Snowflake bills hand-written answers as extra queries"
+      d: "The answer comes from the data, so it stays right when the data changes, and a typo cannot hide a bug in the agent"
+    answer: d
+    explanation: |
+      A hand-written number goes stale the day a row is added, and a wrong one makes a correct agent look broken. SQL you trust is the ground truth, and it runs through `check_sql` like the agent's own queries. The agent never sees the expected value.
+    related_item: eval_set
+
+  - id: stage7_03
+    difficulty: medium
+    type: multiple_choice
+    prompt: "The expected value is 871.0 and the agent answers \"The credit card total is $871.00.\" Which grader passes it, and why?"
+    options:
+      a: "A numeric grader that pulls the numbers out of the answer and compares them with a tolerance"
+      b: "An exact match on the whole answer text"
+      c: "Case-insensitive text search for the string 871.0"
+      d: "Only a person can say, because the answer contains a dollar sign"
+    answer: a
+    explanation: |
+      Exact match fails on any wording, and searching for the text `871.0` misses `871.00` and `871`. A grader that finds `871.00` in the sentence and checks it is within 1% or 0.01 of 871.0 passes every correct wording and still fails a wrong number.
+    related_item: grade
+
+  - id: stage7_04
+    difficulty: hard
+    type: multiple_choice
+    prompt: "During a run, the API raises an error on case 2 of 3. What should run_evals do?"
+    options:
+      a: "Stop and raise, so the error cannot be missed"
+      b: "Skip case 2 and report total 2, so the pass rate only counts cases that ran"
+      c: "Record case 2 as failed with the error as the reason, run case 3, and still count 3 cases in the total"
+      d: "Run case 2 again until it passes"
+    answer: c
+    explanation: |
+      One bad call should not throw away the other results, and a case that did not run is not a pass. Counting it as a failure with `error: {type}: {message}` as the reason keeps the pass rate honest. Retrying until it passes would hide the flakiness the evals are there to measure.
+    related_item: run_evals
+
+  - id: stage7_05
+    difficulty: medium
+    type: multiple_choice
+    prompt: "An eval case fails with the reason \"no number within 1% of 99 in the answer (numbers found: 98)\". What is the best next step?"
+    options:
+      a: "Raise the tolerance until the case passes"
+      b: "Read the agent's answer and its SQL to see whether the agent is wrong or the ground truth is, then fix that one"
+      c: "Delete the case, because one failure means the case is bad"
+      d: "Run the whole set again and hope it passes"
+    answer: b
+    explanation: |
+      A failure is either an agent mistake, such as a filter on the wrong status, or a mistake in the case, such as a stale question or SQL. The answer and the tool calls tell you which. Widening the tolerance or deleting the case only hides the failure.
+    related_item: grading_answers
