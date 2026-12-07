@@ -4,7 +4,7 @@ Your `mcp_server.py` speaks MCP over stdio, so any MCP host can start it. This l
 
 ## Load your server in Claude Code
 
-Claude Code reads stdio servers from a `.mcp.json` file at the root of a project: "Check `.mcp.json` into version control so everyone on your team gets the same MCP tools and services" ([Claude Code MCP](https://code.claude.com/docs/en/mcp)). Put this one in the `ai-agents` folder, with your own path:
+Claude Code reads stdio servers from a `.mcp.json` file at the root of a project: "Check `.mcp.json` into version control so everyone on your team gets the same MCP tools and services" ([Claude Code MCP](https://code.claude.com/docs/en/mcp)). Put this one in the course folder, with your own path:
 
 ```json
 {
@@ -12,7 +12,7 @@ Claude Code reads stdio servers from a `.mcp.json` file at the root of a project
     "learn-snowflake": {
       "type": "stdio",
       "command": "uv",
-      "args": ["run", "--directory", "/path/to/learn-data/ai-agents", "python", "exercises/stage5/mcp_server.py"],
+      "args": ["run", "--directory", "/path/to/learn_ai_agents", "python", "exercises/stage5/mcp_server.py"],
       "env": {"SNOWFLAKE_CONNECTION": "learn_svc"}
     }
   }
@@ -23,14 +23,14 @@ Claude Code reads stdio servers from a `.mcp.json` file at the root of a project
 
 ```bash
 claude mcp add --env SNOWFLAKE_CONNECTION=learn_svc --transport stdio --scope project learn-snowflake \
-  -- uv run --directory /path/to/learn-data/ai-agents python exercises/stage5/mcp_server.py
+  -- uv run --directory /path/to/learn_ai_agents python exercises/stage5/mcp_server.py
 ```
 
 The docs note that `--env` must not sit right before the server name, which is why `--transport stdio` comes between them. Claude Code "prompts for approval in interactive sessions before using project-scoped servers from `.mcp.json` files", so the first time you run `claude` in the folder it asks you. After that, `/mcp` lists `learn-snowflake` and its two tools, and asking "how many rows are in RAW_ORDERS?" calls `run_sql`.
 
 ## Load your server in Cursor
 
-Cursor reads the same `mcpServers` shape from `.cursor/mcp.json` in a project, or `~/.cursor/mcp.json` for every project ([Cursor MCP](https://cursor.com/docs/context/mcp)). It also expands `${workspaceFolder}`, the folder that holds `.cursor/mcp.json`, so a project file needs no absolute path. With the `learn-data` repository open:
+Cursor reads the same `mcpServers` shape from `.cursor/mcp.json` in a project, or `~/.cursor/mcp.json` for every project ([Cursor MCP](https://cursor.com/docs/context/mcp)). It also expands `${workspaceFolder}`, the folder that holds `.cursor/mcp.json`, so a project file needs no absolute path. With the `learn_ai_agents` folder open:
 
 ```json
 {
@@ -38,7 +38,7 @@ Cursor reads the same `mcpServers` shape from `.cursor/mcp.json` in a project, o
     "learn-snowflake": {
       "type": "stdio",
       "command": "uv",
-      "args": ["run", "--directory", "${workspaceFolder}/ai-agents", "python", "exercises/stage5/mcp_server.py"],
+      "args": ["run", "--directory", "${workspaceFolder}", "python", "exercises/stage5/mcp_server.py"],
       "env": {"SNOWFLAKE_CONNECTION": "learn_svc"}
     }
   }
