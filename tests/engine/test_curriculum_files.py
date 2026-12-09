@@ -4,8 +4,8 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 PATH_KEYS = ("file", "lesson", "exercise", "original", "hints", "quiz")
-EXPECTATIONS = {"non_empty", "startswith", "keys", "equals", "contains"}
-FIXED_ONLY = {"stop_conditions", "human_approval"}
+EXPECTATIONS = {"non_empty", "startswith", "keys", "equals", "contains", "at_least"}
+FIXED_ONLY = {"stop_conditions", "human_approval", "grade"}
 
 
 def _items():
@@ -89,13 +89,13 @@ def test_stage_quiz_questions_point_at_real_items():
             assert q["answer"] in q["options"], q["id"]
 
 
-def test_every_lesson_page_has_a_title_and_the_chat_include():
+def test_every_lesson_page_has_a_title_and_no_chat_include():
     lessons = {item["file"] for item in _items() if item["type"] == "lesson"}
     lessons |= {item["lesson"] for item in _exercises()}
     for rel in sorted(lessons):
         html = (ROOT / rel).read_text()
         assert "<title>" in html, f"{rel} has no <title>"
-        assert "assets/ask.js" in html, f"{rel} has no chat include"
+        assert "assets/ask" not in html, f"{rel} still has the chat include"
 
 
 def test_every_lesson_markdown_source_is_built():
@@ -113,7 +113,7 @@ def test_a_quiz_shared_by_several_items_is_loaded_once():
     from quiz.loader import load_topics_for_items
 
     with_quiz = [it for it in CURRICULUM if it.quiz_path]
-    assert len(with_quiz) == 31
+    assert len(with_quiz) == 41
     topics = load_topics_for_items(with_quiz)
-    assert len(topics) == 6
-    assert [len(t.questions) for t in topics] == [5, 5, 5, 5, 5, 5]
+    assert len(topics) == 9
+    assert [len(t.questions) for t in topics] == [5, 5, 5, 5, 5, 5, 5, 5, 5]

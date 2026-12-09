@@ -1,0 +1,71 @@
+topic: stage8
+questions:
+  - id: stage8_01
+    difficulty: easy
+    type: multiple_choice
+    prompt: "Your analyst agent starts each run by putting the output of schema_context(conn) in the system prompt. What does that save?"
+    options:
+      a: "A check_sql call for each query, because a schema in the prompt limits the SQL to the tables listed"
+      b: "The Snowflake connection, because the agent can answer from the prompt and does not need to query"
+      c: "Calls to describe_table, because Claude can write its first query with the right table and column names"
+      d: "Input tokens, because text in the system prompt is not billed as input"
+    answer: c
+    explanation: |
+      Without the map, the agent spends its first turns on `SHOW TABLES` and `describe_table`, and every later call resends those results. With one line per table in the system prompt, it can write the first query directly. The prompt does not restrict anything: `check_sql` still runs on every statement, the data still comes from Snowflake, and the system prompt is billed as input like any other text.
+    related_item: analyst_agent
+
+  - id: stage8_02
+    difficulty: medium
+    type: multiple_choice
+    prompt: "The credit card payments in RAW_PAYMENTS add up to 87100. A user asks for the total in dollars and the agent answers 87100. What fixes it for every user?"
+    options:
+      a: "Tell the agent in the system prompt that amounts are in cents, so it divides by 100"
+      b: "Raise max_tokens above 1024, so Claude has enough room to convert the number before it answers"
+      c: "Make check_sql rewrite each SUM query so that it divides the result by 100 before it runs"
+      d: "Switch to a larger model, because a prompt cannot teach Claude what a column means"
+    answer: a
+    explanation: |
+      Nothing in the column name says cents, so the model has no way to know. One sentence in the system prompt gives it the unit for every question. `check_sql` only allows or blocks a statement, and a blanket divide would break counts and other columns. A bigger model would guess no better, and `max_tokens` limits length, not knowledge.
+    related_item: analyst_agent
+
+  - id: stage8_03
+    difficulty: medium
+    type: multiple_choice
+    prompt: "answer() returns every run_sql statement the agent tried, including the ones check_sql blocked. Why keep the blocked ones?"
+    options:
+      a: "So that the caller can run them again with a different role if the guard rules change"
+      b: "So that Claude can see its earlier statements, because the loop does not send them back"
+      c: "So that check_sql can compare each new statement with the list and block one it has seen before"
+      d: "So that a person can read what the agent tried, and a wrong answer can be traced to its SQL"
+    answer: d
+    explanation: |
+      The list is the audit trail. A wrong answer is usually a wrong query, and a blocked `DELETE` or a query on the wrong table tells you what the agent was trying to do. The loop already keeps every statement in the messages it sends to Claude, `check_sql` looks at one statement at a time and keeps no list, and the course never re-runs a blocked statement.
+    related_item: analyst_agent
+
+  - id: stage8_04
+    difficulty: hard
+    type: multiple_choice
+    prompt: "Your eval set has five single-table cases and the agent passes all five. Why might it still fail real users?"
+    options:
+      a: "Single-table cases are graded with a looser rule than join cases, so a pass on them means less"
+      b: "No case needs a join, where the agent must pick the right columns and not count a row twice"
+      c: "A pass rate of 5 out of 5 only counts once the set holds at least 100 cases"
+      d: "Counts are computed by Snowflake, so only answers that are written in words need eval cases"
+    answer: b
+    explanation: |
+      An eval only covers what its cases ask. Joining orders to payments is where an agent picks a wrong key, or counts an order twice because it has two payments. The grader is the same for every case, there is no minimum size for a set to mean something, and the agent still chooses the query, so a count can be wrong too.
+    related_item: analyst_eval
+
+  - id: stage8_05
+    difficulty: hard
+    type: multiple_choice
+    prompt: "You move run_sql into the MCP server from Stage 5 and let several clients use it. Where must the check_sql guard run?"
+    options:
+      a: "In each client, because the client decides which tool calls it sends to the server it uses"
+      b: "In each client's system prompt, because Claude follows the rules it is given there"
+      c: "In the server, because any client can call the tool and skip a client-side check"
+      d: "Nowhere, because the MCP protocol marks every tool as read-only by default"
+    answer: c
+    explanation: |
+      The server is the one place every call passes through, so the guard belongs next to `run_sql`, along with the role and the timeout. A guard in a client protects only that client, and a prompt is a request, not a control. MCP does not make tools read-only: a server can expose any action.
+    related_item: capstone_brief

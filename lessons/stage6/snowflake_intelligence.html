@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Snowflake Intelligence</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Snowflake Intelligence</h1>
+<blockquote>
+<p><strong>Before you start.</strong> This lesson is read-along. There is no exercise and no check. On a trial account, Snowflake&rsquo;s AI features stay off until you add a credit card, and Snowflake Intelligence is one of them. Adding a card does not end the trial. Read the Cortex Agents lesson first.</p>
+</blockquote>
+<p>A Cortex Agent is an object with a REST API. That is enough for a program, but not for a person who wants to type a question. <strong>Snowflake Intelligence</strong> is the chat front end. A person opens it, picks an agent and asks questions in plain English. Behind the page, the agent is the same Cortex Agent you read about in the last lesson.</p>
+<h2>The name</h2>
+<p>Snowflake&rsquo;s docs now call this product <strong>Snowflake CoWork</strong>. The SQL did not change. The object, the privileges and the default name still say <code>SNOWFLAKE_INTELLIGENCE</code>. You will see both names in the docs and in blog posts. This lesson uses the old name, and so do the SQL statements.</p>
+<h2>What you see</h2>
+<p>Users sign in at <code>https://ai.snowflake.com</code>, choose an agent and chat. The agent plans, calls its tools and answers, in the same loop as before. There is no code to write. The page is the &ldquo;host&rdquo; that your <code>mcp_agent.py</code> played in Stage 5.</p>
+<h2>Which agents appear</h2>
+<p>An administrator decides. The docs describe a Snowflake Intelligence object, named <code>SNOWFLAKE_INTELLIGENCE_OBJECT_DEFAULT</code>. Without one, users see every agent they can access. Once the object exists, &ldquo;the agent must be added to that object to be visible&rdquo;:</p>
+<pre><code class="language-sql">CREATE SNOWFLAKE INTELLIGENCE SNOWFLAKE_INTELLIGENCE_OBJECT_DEFAULT;
+
+ALTER SNOWFLAKE INTELLIGENCE SNOWFLAKE_INTELLIGENCE_OBJECT_DEFAULT
+  ADD AGENT LEARN_SNOWFLAKE.RAW.PAYMENTS_AGENT;
+</code></pre>
+<p>Snowflake also creates the object by itself the first time you change the settings in Snowsight. To take an agent off the list again, use <code>ALTER SNOWFLAKE INTELLIGENCE SNOWFLAKE_INTELLIGENCE_OBJECT_DEFAULT DROP AGENT &lt;database.schema.agent&gt;</code>. It removes the agent from the list only. A plain <code>DROP AGENT</code> deletes the agent itself.</p>
+<h2>Who can do what</h2>
+<table>
+<thead>
+<tr>
+<th>To do this</th>
+<th>A role needs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Create the object</td>
+<td><code>CREATE SNOWFLAKE INTELLIGENCE</code> on the account. <code>ACCOUNTADMIN</code> has it</td>
+</tr>
+<tr>
+<td>Add or remove agents</td>
+<td><code>MODIFY</code> on the object</td>
+</tr>
+<tr>
+<td>See the agent list</td>
+<td><code>USAGE</code> on the object. A grant to <code>PUBLIC</code> shows it to everyone</td>
+</tr>
+<tr>
+<td>Use an agent</td>
+<td><code>USAGE</code> on the database, schema and agent</td>
+</tr>
+<tr>
+<td>Use its tools</td>
+<td><code>SELECT</code> on the tables, <code>USAGE</code> on the semantic view and on the Cortex Search service, and <code>READ</code> on the stage that holds cited documents</td>
+</tr>
+</tbody>
+</table>
+<p>The tool privileges matter most. Snowflake Intelligence runs as the person who asks. The docs say it &ldquo;automatically inherits and respects all existing Snowflake data governance controls&rdquo;, such as row access policies and column-level security. Two people who ask the same agent the same question can get different answers if their roles see different rows.</p>
+<p>Compare this with your hand-built agent. There, you made the safety yourself: <code>LEARN_READER</code>, secondary roles <code>NONE</code> and <code>check_sql</code>. Here, the roles and policies you already set up do that job.</p>
+<p><img alt="A person opens ai.snowflake.com, chooses PAYMENTS_AGENT from the list and asks a question in plain English. The list comes from the object SNOWFLAKE_INTELLIGENCE_OBJECT_DEFAULT, where an agent shows only after ADD AGENT. The question goes to the same Cortex Agent, whose tools (semantic view, search service, tables) run as the person who asks, so their roles and row access policies apply and two people with the same question can see different rows." src="../../images/stage6/snowflake_intelligence/chat_front_end.png" /></p>
+<h2>Hand-built or Snowflake Intelligence</h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Your agent</th>
+<th>Snowflake Intelligence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Who uses it</strong></td>
+<td>A developer, from code</td>
+<td>Anyone with access, from a chat page</td>
+</tr>
+<tr>
+<td><strong>Setup</strong></td>
+<td>Python, a model key, tools, a loop</td>
+<td>A semantic view, a search service, an agent and a grant</td>
+</tr>
+<tr>
+<td><strong>Change the behavior</strong></td>
+<td>Edit the code</td>
+<td>Edit the agent instructions and tools</td>
+</tr>
+<tr>
+<td><strong>Check the answer</strong></td>
+<td>Fixed tests and evals</td>
+<td>Ask real questions and read the answers. Read the SQL it ran</td>
+</tr>
+</tbody>
+</table>
+<p>The advice from Stage 0 still holds. An agent that chats well can still be wrong. Reconcile its numbers with a query you trust.</p>
+<h2>Access and cost</h2>
+<ul>
+<li>It uses the same Cortex access as agents: the <code>SNOWFLAKE.CORTEX_USER</code> or <code>SNOWFLAKE.CORTEX_AGENT_USER</code> database role. <code>CORTEX_USER</code> is granted to <code>PUBLIC</code> by default.</li>
+<li>Usage is billed to your Snowflake account as Cortex consumption.</li>
+<li>On a trial account, AI features, which include this one, stay off until you add a credit card. The card does not end the trial. Serverless AI features use free credits.</li>
+</ul>
+<p>This course does not grade Snowflake Intelligence. If you want to try it, add a card, build a semantic view over <code>LEARN_SNOWFLAKE.RAW</code> and follow the docs below. Your hand-built agent from Stages 3 to 5 stays the better way to see every step.</p>
+<h2>Docs</h2>
+<ul>
+<li><a href="https://docs.snowflake.com/en/user-guide/snowflake-cortex/snowflake-intelligence">Overview of Snowflake CoWork</a></li>
+<li><a href="https://docs.snowflake.com/en/user-guide/snowflake-cortex/snowflake-cowork/deploy-agents">User access and settings for agents</a></li>
+<li><a href="https://docs.snowflake.com/en/user-guide/snowflake-cortex/snowflake-cowork/getting-started">Getting started with Snowflake CoWork</a></li>
+<li><a href="https://docs.snowflake.com/en/user-guide/admin-trial-account">Trial accounts</a></li>
+</ul>
+</body>
+</html>

@@ -13,7 +13,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 <body>
 <h1>Tools Claude can call</h1>
 <blockquote>
-<p><strong>Before you start.</strong> This stage queries <code>LEARN_SNOWFLAKE.RAW.RAW_ORDERS</code>, so it needs Stage 3 of the Snowflake course done. If you skipped it or your trial was reset, run <code>uv run snowflake-learn catch-up 3</code> from the <code>snowflake</code> folder. The checker connects with the <code>[learn]</code> connection from the Snowflake course, or the one named in <code>SNOWFLAKE_CONNECTION</code>.</p>
+<p><strong>Before you start.</strong> This stage queries <code>LEARN_SNOWFLAKE.RAW.RAW_ORDERS</code>, which the Snowflake course creates in its Stage 3. If you did that course you already have it. Otherwise run <code>uv run ai-agents-learn setup</code> once from the course folder. The checker connects with the <code>[learn]</code> connection, or the one named in <code>SNOWFLAKE_CONNECTION</code>.</p>
 </blockquote>
 <p>In Stage 1 you used a tool only for its shape: Claude filled in <code>record_question</code> and you kept the input. Now the tools do real work. A tool has two halves:</p>
 <ul>
@@ -133,7 +133,5 @@ block.input  # {&quot;table&quot;: &quot;LEARN_SNOWFLAKE.RAW.RAW_ORDERS&quot;}
 <li>Open <code>exercises/stage2/sql_tools.py</code>. Write <code>run_sql</code> and <code>describe_table</code>. Press <code>v</code>. The live check runs <code>run_sql</code> on your <code>[learn]</code> connection.</li>
 <li>Open <code>exercises/stage2/tool_specs.py</code>. Finish <code>TOOLS</code>, then write <code>pick_tool</code>. Press <code>v</code>. The live check asks about columns and expects <code>describe_table</code>.</li>
 </ol>
-<link rel="stylesheet" href="../../../assets/ask.css">
-<script src="../../../assets/ask.js"></script>
 </body>
 </html>

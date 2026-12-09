@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """ai-agents-learn CLI — interactive learning environment for building AI agents."""
 
+import contextlib
 import html
 import os
 import tempfile
@@ -19,7 +20,7 @@ from cli.state import is_done, is_verified, load_state, mark_done, mark_verified
 # ---------------------------------------------------------------------------
 from verifier.local import LocalVerifier
 from verifier.file import FileVerifier
-from verifier.agent import AgentVerifier
+from verifier.agent import DEFAULT_SNOWFLAKE_CONNECTION, AgentVerifier
 
 VERIFIER_REGISTRY: dict[str, type] = {
     "agent": AgentVerifier,
@@ -31,6 +32,13 @@ VERIFIER_REGISTRY: dict[str, type] = {
 COURSE_NAME = os.environ.get("COURSE_NAME", "ai-agents-learn")
 
 ROOT = Path(__file__).resolve().parent.parent
+
+
+def connect(name: str):
+    """Open a connection using the named entry in ~/.snowflake/connections.toml."""
+    import snowflake.connector
+
+    return snowflake.connector.connect(connection_name=name)
 
 
 def _get_verifier(item: CurriculumItem):
@@ -462,6 +470,31 @@ def reset() -> None:
             reset_exercise(item)
 
     console.print("[green]Reset complete.[/]")
+
+
+@app.command()
+def setup() -> None:
+    """Create the Snowflake objects and data the course needs (runs setup/snowflake.sql; safe to rerun)."""
+    # shortcut: splits on ";" after dropping "--" lines, fine for setup/snowflake.sql; use a real SQL splitter if it gains strings with ";".
+    lines = (ROOT / "setup" / "snowflake.sql").read_text().splitlines()
+    statements = [s.strip() for s in "\n".join(ln for ln in lines if not ln.strip().startswith("--")).split(";") if s.strip()]
+    name = os.environ.get("SNOWFLAKE_CONNECTION", DEFAULT_SNOWFLAKE_CONNECTION)
+    try:
+        conn = connect(name)
+    except Exception as e:
+        console.print(f"Could not connect to Snowflake using connection '{name}' from ~/.snowflake/connections.toml: {e}", markup=False)
+        raise typer.Exit(1)
+    try:
+        for stmt in statements:
+            try:
+                with contextlib.chdir(ROOT):  # PUT paths in the script are relative to the course root
+                    conn.execute_string(stmt)
+            except Exception as e:
+                console.print(f"Setup failed at this statement:\n{stmt}\n\nError: {e}", markup=False)
+                raise typer.Exit(1)
+    finally:
+        conn.close()
+    console.print("[green]Snowflake is set up.[/] LEARN_WH, LEARN_READER and the RAW tables are ready.")
 
 
 @app.command(name="reset-progress")

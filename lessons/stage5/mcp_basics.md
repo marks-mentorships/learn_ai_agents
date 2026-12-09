@@ -1,6 +1,6 @@
 # MCP: hosts, clients and servers
 
-> **Before you start.** This stage builds on Stage 4: your server ships with the `check_sql` guard and the `prepare` session settings ready-made, so finish that stage first if you have not. The `mcp_client` and `mcp_agent` live checks start your `mcp_server.py` as a real process, and that process opens Snowflake itself with `[learn]` (or whatever `SNOWFLAKE_CONNECTION` names), switches to `LEARN_READER` and queries `LEARN_SNOWFLAKE.RAW`. So the tables from Stage 3 of the Snowflake course and the role from its Stage 2 must exist; `uv run snowflake-learn catch-up 3` from the `snowflake` folder creates them.
+> **Before you start.** This stage builds on Stage 4: your server ships with the `check_sql` guard and the `prepare` session settings ready-made, so finish that stage first if you have not. The `mcp_client` and `mcp_agent` live checks start your `mcp_server.py` as a real process, and that process opens Snowflake itself with `[learn]` (or whatever `SNOWFLAKE_CONNECTION` names), switches to `LEARN_READER` and queries `LEARN_SNOWFLAKE.RAW`. So the tables and the role must exist. If you did the Snowflake course you already have them. Otherwise run `uv run ai-agents-learn setup` once from the course folder.
 
 In Stages 2 to 4 your tools lived inside your script. `run_sql` and `describe_table` were Python functions, `TOOLS` described them to Claude, and only your own loop could call them. If you wanted the same Snowflake tools in Claude Code or Cursor, you would have to write them again for each.
 

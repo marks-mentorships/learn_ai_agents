@@ -56,4 +56,4 @@ def describe_table(conn, table: str) -> dict:
     return {"columns": columns}
 ```
 
-If the live check says a table "does not exist", run `uv run snowflake-learn catch-up 3` from the `snowflake` folder. If it cannot connect at all, check the `[learn]` connection in `~/.snowflake/connections.toml`.
+If the live check says a table "does not exist", run `uv run ai-agents-learn setup` once from the course folder (it creates the tables). If it cannot connect at all, check the `[learn]` connection in `~/.snowflake/connections.toml`.

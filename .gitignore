@@ -5,3 +5,4 @@ progress.txt
 .env
 !.env.example
 drawings/node_modules/
+.DS_Store

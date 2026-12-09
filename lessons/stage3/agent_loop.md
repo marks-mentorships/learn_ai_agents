@@ -1,6 +1,6 @@
 # The agent loop
 
-> **Before you start.** This stage queries `LEARN_SNOWFLAKE.RAW` from Stage 3 of the Snowflake course (or `uv run snowflake-learn catch-up 3`, run from the `snowflake` folder) over the `[learn]` connection.
+> **Before you start.** This stage queries `LEARN_SNOWFLAKE.RAW` over the `[learn]` connection. If you did the Snowflake course you already have its tables. Otherwise run `uv run ai-agents-learn setup` once from the course folder.
 
 In Stage 2 you made one round trip: Claude asked for a tool, you ran it, Claude answered. If Claude wanted a second tool, you stopped anyway. An agent does not stop there. It keeps going round until Claude says it is done. That loop is the whole difference between a chatbot with tools and an agent.
 

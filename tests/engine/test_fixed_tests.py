@@ -29,6 +29,11 @@ EXERCISES = [
     ("stage5", "mcp_server"),
     ("stage5", "mcp_client"),
     ("stage5", "mcp_agent"),
+    ("stage7", "eval_set"),
+    ("stage7", "grade"),
+    ("stage7", "run_evals"),
+    ("stage8", "analyst_agent"),
+    ("stage8", "analyst_eval"),
 ]
 IDS = [f"{stage}/{exercise_id}" for stage, exercise_id in EXERCISES]
 

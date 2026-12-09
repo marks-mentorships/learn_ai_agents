@@ -4,7 +4,7 @@ Every agent in this course is built on one call: `client.messages.create`. You s
 
 ## Set up
 
-The course reads your key from `ai-agents/.env`. Copy `.env.example` to `.env` and fill it in:
+The course reads your key from `.env` in the course folder. Copy `.env.example` to `.env` and fill it in:
 
 ```
 ANTHROPIC_API_KEY=sk-ant-...

@@ -1,6 +1,6 @@
 # Budgets and approval
 
-> **Before you start.** As in the last lesson, this needs `LEARN_SNOWFLAKE.RAW` from Stage 3 of the Snowflake course and `LEARN_READER` from its Stage 2 (or `uv run snowflake-learn catch-up 3`, run from the `snowflake` folder). The live check runs over `[learn]`, or over `[learn_svc]` if you set `SNOWFLAKE_CONNECTION=learn_svc` in `ai-agents/.env`.
+> **Before you start.** As in the last lesson, this needs `LEARN_SNOWFLAKE.RAW` and the role `LEARN_READER`. If you did the Snowflake course you already have them. Otherwise run `uv run ai-agents-learn setup` once from the course folder. The live check runs over `[learn]`, or over `[learn_svc]` if you set `SNOWFLAKE_CONNECTION=learn_svc` in `.env` in the course folder.
 
 The last lesson limited what the agent's SQL can do. This one limits what the agent itself can spend, and puts a person in front of the queries that matter.
 

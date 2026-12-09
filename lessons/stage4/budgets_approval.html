@@ -13,7 +13,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 <body>
 <h1>Budgets and approval</h1>
 <blockquote>
-<p><strong>Before you start.</strong> As in the last lesson, this needs <code>LEARN_SNOWFLAKE.RAW</code> from Stage 3 of the Snowflake course and <code>LEARN_READER</code> from its Stage 2 (or <code>uv run snowflake-learn catch-up 3</code>, run from the <code>snowflake</code> folder). The live check runs over <code>[learn]</code>, or over <code>[learn_svc]</code> if you set <code>SNOWFLAKE_CONNECTION=learn_svc</code> in <code>ai-agents/.env</code>.</p>
+<p><strong>Before you start.</strong> As in the last lesson, this needs <code>LEARN_SNOWFLAKE.RAW</code> and the role <code>LEARN_READER</code>. If you did the Snowflake course you already have them. Otherwise run <code>uv run ai-agents-learn setup</code> once from the course folder. The live check runs over <code>[learn]</code>, or over <code>[learn_svc]</code> if you set <code>SNOWFLAKE_CONNECTION=learn_svc</code> in <code>.env</code> in the course folder.</p>
 </blockquote>
 <p>The last lesson limited what the agent&rsquo;s SQL can do. This one limits what the agent itself can spend, and puts a person in front of the queries that matter.</p>
 <h2>max_turns is not a budget</h2>
@@ -87,7 +87,5 @@ if tokens &gt; max_total_tokens:
 <li>Open <code>exercises/stage4/human_approval.py</code>. <code>run_tool</code> is ready-made. Write <code>run_agent</code> with <code>approve</code> before every <code>run_sql</code>. Press <code>v</code>. There is no live check: the fixed check passes in an <code>approve</code> that says yes or no on cue.</li>
 </ol>
 <p><img alt="On stop_reason tool_use, describe_table goes straight to run_tool, while run_sql waits for approve(sql): yes runs it, no sends a tool_result with &quot;The user did not approve this query.&quot; and is_error true. All tool_results go back in one user message for the next turn, and end_turn returns the answer." src="../../images/stage4/human_approval/approve_gate.png" /></p>
-<link rel="stylesheet" href="../../../assets/ask.css">
-<script src="../../../assets/ask.js"></script>
 </body>
 </html>

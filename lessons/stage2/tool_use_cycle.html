@@ -13,7 +13,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 <body>
 <h1>The tool use cycle</h1>
 <blockquote>
-<p><strong>Before you start.</strong> Like the rest of this stage, this lesson needs <code>LEARN_SNOWFLAKE.RAW.RAW_ORDERS</code> from Stage 3 of the Snowflake course (or <code>uv run snowflake-learn catch-up 3</code>, run from the <code>snowflake</code> folder) and the <code>[learn]</code> connection.</p>
+<p><strong>Before you start.</strong> Like the rest of this stage, this lesson needs <code>LEARN_SNOWFLAKE.RAW.RAW_ORDERS</code> and the <code>[learn]</code> connection. If you did the Snowflake course you already have the table. Otherwise run <code>uv run ai-agents-learn setup</code> once from the course folder.</p>
 </blockquote>
 <p>In the last lesson Claude picked a tool and you stopped there. An agent goes one step further: it runs the tool, hands the result back, and lets Claude answer with real data. That is one round trip, and every agent is built from them.</p>
 <h2>Four steps</h2>
@@ -112,7 +112,5 @@ return &quot;&quot;.join(b.text for b in final.content if b.type == &quot;text&q
 <li>The live check asks how many rows <code>RAW_ORDERS</code> has and expects <code>99</code> in the answer.</li>
 </ol>
 <p>If the fixed tests pass but the live answer has no 99, Claude probably spent its one round trip on <code>describe_table</code> and answered without counting. Press <code>v</code> again. Stage 3 removes the one-round-trip limit.</p>
-<link rel="stylesheet" href="../../../assets/ask.css">
-<script src="../../../assets/ask.js"></script>
 </body>
 </html>

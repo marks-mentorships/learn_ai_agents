@@ -42,4 +42,4 @@ def prepare(conn) -> dict:
     return {"role": role, "warehouse": warehouse, "timeout": timeout}
 ```
 
-If the live check fails on `USE ROLE LEARN_READER`, the role is missing or not granted where it should be: finish Stage 2 of the Snowflake course, or run `uv run snowflake-learn catch-up 3` from the `snowflake` folder, and press `v` again.
+If the live check fails on `USE ROLE LEARN_READER`, the role is missing or not granted where it should be: run `uv run ai-agents-learn setup` once from the course folder (or finish Stage 2 of the Snowflake course), and press `v` again.
