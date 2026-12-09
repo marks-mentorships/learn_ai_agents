@@ -12,6 +12,8 @@ Stage 4 needs `LEARN_READER`, granted to `LEARN_ROLE`. Stages 2 and 3 need only 
 
 Stage 5 builds on Stage 4. Its MCP server ships with the Stage 4 guard `check_sql` and the session settings from `prepare` ready-made: `USE ROLE LEARN_READER`, `USE SECONDARY ROLES NONE`, `USE WAREHOUSE LEARN_WH`, the 30-second timeout and a query tag, now `learn-mcp`. Finish Stage 4 first. The Snowflake objects are the same as Stage 4's.
 
+Stages 7 and 8 also build on Stage 4: their scaffolds ship the guard `check_sql` and the session `prepare` ready-made, and the Stage 8 capstone joins the pieces from Stages 1 to 7 in one agent. Stage 8 builds on Stage 4, so finish Stage 4 first. Both stages ask questions about `LEARN_SNOWFLAKE.RAW` only, with the Snowflake objects from Stage 4. Stage 6 is lessons only: it needs nothing, and the course never connects to Cortex Agents or Snowflake Intelligence for you. On a trial account those features stay off until you add a credit card, which does not end the trial, so you can read the lessons without one.
+
 You should already be comfortable with:
 
 - **Python.** Functions, dicts and lists. The course teaches the Anthropic SDK, not Python basics.
@@ -29,6 +31,8 @@ You also need an Anthropic API key from the [Claude Console](https://platform.cl
 - For Stages 2 and 3: the tables in `LEARN_SNOWFLAKE.RAW` (the Snowflake course has them, or `uv run ai-agents-learn setup` creates them)
 - For Stage 4: those tables and the role `LEARN_READER` (same two ways)
 - For Stage 5: the same as Stage 4, with Stage 4 of this course done
+- For Stages 7 and 8: the same as Stage 4, with Stage 4 of this course done, plus the API key. Stage 8 builds on Stage 4 and uses the Stage 7 eval runner
+- For Stage 6: nothing. It is lessons only; a credit card on a trial account is needed only if you want to try Cortex Agents yourself
 - [VSCode](https://code.visualstudio.com/) (recommended editor)
 
 ## Setup
@@ -147,7 +151,7 @@ uv run ai-agents-learn reset           # reset progress and restore every exerci
 
 ## How exercises work
 
-Each item is a lesson or an exercise. Stage 0 is lessons only. For a lesson, press `l` to read it, then `n` to move on.
+Each item is a lesson or an exercise. Stages 0 and 6 are lessons only. For a lesson, press `l` to read it, then `n` to move on.
 
 From Stage 1 on, each exercise is a Python file, such as `exercises/stage1/first_call.py`. Read the lesson, write the function the file asks for, and press `v`. The check runs in two parts:
 
@@ -173,6 +177,11 @@ From Stage 2 on, the live check of an exercise can make more than one call, and 
 | `mcp_server` | Connects to your server in memory and lists its tools: no server process, no Snowflake, no Anthropic call |
 | `mcp_client` | Starts your `mcp_server.py` as a process, which opens Snowflake: the five `prepare` settings, two read-backs and one `COUNT(*)` on `RAW_ORDERS`. No Anthropic call |
 | `mcp_agent` | A loop of usually 2 or 3 Anthropic calls, with tools from your `mcp_server.py` started as a process, which runs the same settings and a `COUNT(*)` on Snowflake |
+| `eval_set` | Snowflake only: `prepare`, then one `COUNT(*)` or `SUM` per case on `RAW`. No Anthropic call |
+| `grade` | No live check |
+| `run_evals` | The real agent answers 3 questions: 2 to 4 Anthropic calls per case, each running Claude's queries on Snowflake, plus the 3 ground-truth queries |
+| `analyst_agent` | One agent run: `prepare`, one query on `INFORMATION_SCHEMA.COLUMNS`, 2 to 4 Anthropic calls and one or two queries on `RAW` |
+| `analyst_eval` | Every case in your `CASES` (at least 5): its ground-truth query, then one agent run like the `analyst_agent` check, with a few more calls for a join |
 
 The checks that touch Snowflake connect with the `[learn]` connection, or the one named in `SNOWFLAKE_CONNECTION`, and run on the warehouse in that connection. Those queries use warehouse credits from your Snowflake trial, as in the Snowflake course.
 
@@ -185,6 +194,8 @@ SNOWFLAKE_CONNECTION=learn_svc
 Every live check only needs `SELECT`, `DESCRIBE` and `SHOW` on `LEARN_SNOWFLAKE.RAW`, and `LEARN_READER` has what they need: `USAGE` on the `LEARN_SNOWFLAKE` database, the `RAW` schema and the `LEARN_WH` warehouse, and `SELECT` on future tables in `RAW`, which covers tables created later. After Stage 8 of the Snowflake course, `LEARN_READER` can also read `LEARN_SNOWFLAKE.WORK.CUSTOMERS_PII`, with emails masked, and `ORDERS_GOV`, where the row access policy shows it 67 rows; it stays read-only, and no AI agents check depends on either table. The `[learn_svc]` block in that lesson sets `role = "LEARN_READER"` and `warehouse = "LEARN_WH"`.
 
 `session_guard` switches to `LEARN_READER` itself, so it passes over `[learn]` as well as `[learn_svc]`: your trial login holds `ACCOUNTADMIN`, which inherits `SYSADMIN`, which holds `LEARN_ROLE`, which holds `LEARN_READER`. It also runs `USE SECONDARY ROLES NONE`, because `USE ROLE` changes only the primary role, and your secondary roles, `ALL` by default, would still let `ACCOUNTADMIN` authorize a `DELETE` or `DROP`. `[learn_svc]` is still the safer choice for an agent, because that user has no other role to switch back to.
+
+In Stages 7 and 8, the agent runs and the ground-truth queries use the same `prepare` as Stage 4: `LEARN_READER`, secondary roles `NONE`, `LEARN_WH`, the 30-second timeout and the query tag `learn-agent`, with every statement checked by `check_sql` first. They ask about `LEARN_SNOWFLAKE.RAW` only, and that is on purpose. The tables are loaded from `data/` and never change (100, 99 and 113 rows, and `credit_card` payments adding up to 87100), so the true answers are fixed: 99 orders, 67 completed, 13 shipped, 37 completed orders paid by credit card, and 871 dollars for card payments. A table that changed would make a correct agent look wrong. `LEARN_READER` can only read, and `schema_context` lists only the `RAW` tables, so the agent's map covers `RAW` alone. The `grade` check and the fixed checks use fakes, so they need neither Snowflake nor the API.
 
 In Stage 5, the `mcp_client` and `mcp_agent` checks do not connect to Snowflake themselves. They start your `mcp_server.py` as a child process over stdio and pass it your environment, so the server reads `SNOWFLAKE_CONNECTION` (or falls back to `[learn]`), opens its own connection on the first tool call and runs `prepare`. Like `session_guard`, it switches to `LEARN_READER` with secondary roles `NONE` itself, so both checks pass over `[learn]` and `[learn_svc]`. The `mcp_server` check never starts a process and never touches Snowflake.
 
@@ -200,6 +211,9 @@ If `[learn]` uses MFA, each check that touches Snowflake opens a new connection 
 | 3 | The agent loop | A loop that runs until `end_turn`, stop reasons and `max_turns`, tool errors returned as results |
 | 4 | Guardrails | `check_sql`, an allowlist for SQL; a read-only session with `LEARN_WH`, a 30-second timeout and the `learn-agent` query tag; a token budget; an approval step before `run_sql` |
 | 5 | MCP | A Snowflake MCP server with `run_sql` and `describe_table` behind `check_sql` and a `LEARN_READER` session tagged `learn-mcp`; a stdio client; an agent whose tools come from the server; the server in Claude Code and Cursor, and the Snowflake-managed MCP server |
+| 6 | Cortex Agents | Nothing: lessons on Cortex Agents (`CREATE AGENT`, the run API) and Snowflake Intelligence (now called Snowflake CoWork), read-along because they need a credit card on a trial account |
+| 7 | Evals | Eval cases whose true answers come from SQL, a `grade` function with a 1% tolerance, and `run_evals`, a runner that counts passes and records an agent that raises as a failed case |
+| 8 | Capstone | A data analyst agent for `LEARN_SNOWFLAKE.RAW` with a schema map in its prompt, the Stage 4 guard and budget and a list of the SQL it ran, then an eval set with a join case and a pass rate (builds on Stage 4) |
 
 ## Cost
 
@@ -212,6 +226,10 @@ A loop check in Stage 3 makes a few calls, and each call resends the whole conve
 In Stage 4, only `token_budget` calls Claude. It usually makes 3 calls with about 4,000 input tokens between them and 900 output tokens. That is 4,000 x $0.10 / 1,000,000 = $0.0004 for input plus 900 x $0.50 / 1,000,000 = $0.00045 for output: $0.00085, under $0.001 per check, or about 1,100 checks for one dollar. `sql_guard` and `session_guard` cost nothing on your Anthropic account, and `human_approval` has no live check. The Snowflake statements in Stage 4 come from your trial credits.
 
 In Stage 5, only `mcp_agent` calls Claude. It usually makes 2 or 3 calls, and its tool list, which now comes from your server's docstrings, is about the size of Stage 4's. Say 3 calls with 4,000 input tokens between them and 900 output tokens: 4,000 x $0.10 / 1,000,000 = $0.0004 for input plus 900 x $0.50 / 1,000,000 = $0.00045 for output, under $0.001 per check, or about 1,100 checks for one dollar. `mcp_server` and `mcp_client` cost nothing on your Anthropic account. Each `mcp_client` and `mcp_agent` check opens one Snowflake connection through the server, which uses a few seconds of `LEARN_WH` from your trial credits.
+
+In Stage 7, only `run_evals` calls Claude. Each case is a full agent run like the `token_budget` check: 3 calls with 4,000 input tokens between them and 900 output tokens is 4,000 x $0.10 / 1,000,000 = $0.0004 plus 900 x $0.50 / 1,000,000 = $0.00045, about $0.00085 per case. The check asks 3 questions, so about $0.00255, under $0.003, or roughly 390 runs for one dollar. `eval_set` and `grade` cost nothing on your Anthropic account, and `eval_set` uses a few seconds of `LEARN_WH`.
+
+In Stage 8, `analyst_agent` and `analyst_eval` call Claude. One agent run is 3 calls with 5,000 input tokens between them and 900 output tokens: 5,000 x $0.10 / 1,000,000 = $0.0005 plus 900 x $0.50 / 1,000,000 = $0.00045, about $0.001 for the `analyst_agent` check. The `analyst_eval` check runs every case, each one a run like that with a few more calls for a join: six cases are about $0.006, and under $0.01 if the join cases take extra turns. Every time you change the prompt and run the set again, you pay that again; the budget in `answer` still caps each case. The queries come from your trial credits, not your Anthropic account. Stage 6 has no checks and costs nothing, and Cortex Agents themselves bill your Snowflake account if you try them.
 
 A failing fixed check costs nothing, because no call is made. If you change `AGENT_MODEL` to a larger model, each check costs more.
 

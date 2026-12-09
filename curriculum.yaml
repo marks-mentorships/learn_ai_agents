@@ -388,3 +388,126 @@ stages:
               expect:
                 contains: {answer: "99"}
                 equals: {stop: end_turn}
+
+  - id: stage_6_cortex_agents
+    title: "Stage 6 — Cortex Agents"
+    items:
+      - id: cortex_agents
+        title: "Cortex Agents"
+        type: lesson
+        file: lessons/stage6/cortex_agents.html
+        quiz: quiz/stage6.yaml
+
+      - id: snowflake_intelligence
+        title: "Snowflake Intelligence"
+        type: lesson
+        file: lessons/stage6/snowflake_intelligence.html
+        quiz: quiz/stage6.yaml
+
+  - id: stage_7_evals
+    title: "Stage 7 — Evals"
+    items:
+      - id: why_evals
+        title: "Why evals"
+        type: lesson
+        file: lessons/stage7/why_evals.html
+        quiz: quiz/stage7.yaml
+
+      - id: eval_set
+        title: "Ground truth from SQL"
+        type: exercise
+        lesson:   lessons/stage7/why_evals.html
+        exercise: exercises/stage7/eval_set.py
+        original: originals/stage7/eval_set.py
+        hints:    hints/stage7/eval_set.md
+        quiz:     quiz/stage7.yaml
+        verifier: agent
+        agent_checks:
+          fixed: tests/stage7/test_eval_set.py
+          live:
+            - call: "exercises.stage7.eval_set:summary"
+              with: [snowflake]
+              expect:
+                equals: {order_count: 99}
+                at_least: {cases: 5}
+
+      - id: grading_answers
+        title: "Grading answers"
+        type: lesson
+        file: lessons/stage7/grading_answers.html
+        quiz: quiz/stage7.yaml
+
+      - id: grade
+        title: "Grade an answer"
+        type: exercise
+        lesson:   lessons/stage7/grading_answers.html
+        exercise: exercises/stage7/grade.py
+        original: originals/stage7/grade.py
+        hints:    hints/stage7/grade.md
+        quiz:     quiz/stage7.yaml
+        verifier: agent
+        agent_checks:
+          fixed: tests/stage7/test_grade.py
+
+      - id: run_evals
+        title: "Run the evals"
+        type: exercise
+        lesson:   lessons/stage7/grading_answers.html
+        exercise: exercises/stage7/run_evals.py
+        original: originals/stage7/run_evals.py
+        hints:    hints/stage7/run_evals.md
+        quiz:     quiz/stage7.yaml
+        verifier: agent
+        agent_checks:
+          fixed: tests/stage7/test_run_evals.py
+          live:
+            - call: "exercises.stage7.run_evals:run_default"
+              with: [client, snowflake]
+              expect:
+                keys: [passed, total, results]
+                at_least: {passed: 2}
+
+  - id: stage_8_capstone
+    title: "Stage 8 — Capstone"
+    items:
+      - id: capstone_brief
+        title: "The capstone brief"
+        type: lesson
+        file: lessons/stage8/capstone_brief.html
+        quiz: quiz/stage8.yaml
+
+      - id: analyst_agent
+        title: "The data analyst agent"
+        type: exercise
+        lesson:   lessons/stage8/capstone_brief.html
+        exercise: exercises/stage8/analyst_agent.py
+        original: originals/stage8/analyst_agent.py
+        hints:    hints/stage8/analyst_agent.md
+        quiz:     quiz/stage8.yaml
+        verifier: agent
+        agent_checks:
+          fixed: tests/stage8/test_analyst_agent.py
+          live:
+            - call: "exercises.stage8.analyst_agent:answer"
+              with: [client, snowflake]
+              args: ["What is the total credit card payment amount in dollars?"]
+              expect:
+                contains: {answer: "871"}
+                equals: {stop: end_turn}
+
+      - id: analyst_eval
+        title: "Evaluate the analyst agent"
+        type: exercise
+        lesson:   lessons/stage8/capstone_brief.html
+        exercise: exercises/stage8/analyst_eval.py
+        original: originals/stage8/analyst_eval.py
+        hints:    hints/stage8/analyst_eval.md
+        quiz:     quiz/stage8.yaml
+        verifier: agent
+        agent_checks:
+          fixed: tests/stage8/test_analyst_eval.py
+          live:
+            - call: "exercises.stage8.analyst_eval:evaluate"
+              with: [client, snowflake]
+              expect:
+                at_least: {passed: 4, total: 5}

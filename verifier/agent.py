@@ -36,6 +36,7 @@ import contextlib
 import importlib
 import os
 import sys
+from decimal import Decimal
 from pathlib import Path
 from typing import Any, Callable
 
@@ -107,6 +108,8 @@ def _check_expectation(result: Any, expect: dict) -> tuple[bool, str]:
     whitespace, so `SELECT` matches `select`. `keys` and `non_empty` are exact.
     `contains` takes a string (the result must be a string holding it) or a mapping
     (each result[key] must be a string holding the value; numbers compare as text).
+    `at_least` takes a mapping: the result must be a dict and each result[key] a number
+    (int, float or Decimal, not bool) that is >= the value.
     """
     if not isinstance(expect, dict) or not expect:
         return False, "no expectation given for this live call"
@@ -146,6 +149,14 @@ def _check_expectation(result: Any, expect: dict) -> tuple[bool, str]:
             wrong = {k: result.get(k, "<missing>") for k, v in wanted.items() if k not in result or not _same(result[k], v)}
             if wrong:
                 return False, f"expected {_short(repr(wanted))}, got {_short(repr(wrong))} for the differing keys"
+        elif key == "at_least":
+            if not isinstance(result, dict):
+                return False, f"expected a dict, got {type(result).__name__}"
+            for k, v in wanted.items():
+                actual = result.get(k, "<missing>")
+                # bool is an int subclass, so True would pass `>= 1`; refuse it
+                if isinstance(actual, bool) or not isinstance(actual, (int, float, Decimal)) or not actual >= v:
+                    return False, f"expected {k} >= {v}, got {_short(repr(actual))}"
         else:
             return False, f"unknown expectation {key!r}"
     return True, ""
