@@ -62,10 +62,10 @@ questions:
     prompt: "An eval case fails with the reason \"no number within 1% of 99 in the answer (numbers found: 98)\". What is the best next step?"
     options:
       a: "Raise the tolerance to 2% so that 98 passes and the case stops failing"
-      b: "Read the answer and its SQL to see if the agent or the case is wrong, then fix that one"
+      b: "Read the answer and the queries the agent ran, then fix the agent or the case"
       c: "Delete the case, because a case that fails once is a bad case and only adds noise"
       d: "Run the whole set again and keep whichever run has the higher pass rate of the two"
     answer: b
     explanation: |
-      A failure is either an agent mistake, such as a filter on the wrong status, or a mistake in the case, such as a stale question or SQL. The answer and the tool calls tell you which. Widening the tolerance or deleting the case only hides the failure.
+      A failure is either an agent mistake, such as a filter on the wrong status, or a mistake in the case, such as a stale question or SQL. The answer, and the queries the agent ran (find them in Snowflake's query history by the tag `learn-agent`), tell you which. Widening the tolerance or deleting the case only hides the failure.
     related_item: grading_answers

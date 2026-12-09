@@ -44,7 +44,7 @@ Snowflake's `COLUMNS` view "only displays objects for which the current role for
 
 The map goes in the system prompt, once, before the loop. The system prompt is the right place: it is the same on every call, and it is the instruction part of the request ([Messages API](https://platform.claude.com/docs/en/api/messages)).
 
-The map has no units. `AMOUNT` holds `1000` for ten dollars, and nothing in the name says so. Ask "what is the total credit card payment in dollars?" without that fact and an agent that is otherwise right answers `87100`. So the system prompt says it in a sentence: every amount column is in cents. The fixed check requires that sentence in the system prompt. The live check only looks for `871` in the answer, so it would also pass an answer of `87100`: read the answer it prints.
+The map has no units. `AMOUNT` holds `1000` for ten dollars, and nothing in the name says so. Ask "what is the total credit card payment in dollars?" without that fact and an agent that is otherwise right answers `87100`. So the system prompt says it in a sentence: every amount column is in cents. The fixed check requires that sentence in the system prompt. The live check only looks for `871` in the answer, so it would also pass an answer of `87100`: run the file (below), ask the question yourself and read the answer.
 
 ## The loop, with a list of what it ran
 
@@ -83,13 +83,15 @@ Run `uv run python -m exercises.stage8.analyst_agent`, type a question, and pres
 
 The second file asks the agent six or so questions with answers you know, and counts the ones it gets right. `build_cases`, `grade` and `run_evals` are the Stage 7 code. You write two things.
 
-**The cases.** Cover different ways to be wrong: a plain count, a filter on a value, a total that needs the cents unit, and at least one **join**. A join is where an analyst agent fails in ways a single table never shows: it picks a wrong key, or counts an order twice because the order has two payments. A set of five single-table cases can pass at 5 of 5 and say nothing about that. Pick a join whose answer no single-table count gives: in the model set it is the number of completed orders paid by credit card, 37, while the nearest single-table counts are 51 and 55. Write the ground-truth SQL carefully: `COUNT(DISTINCT O.ID)` counts orders, `COUNT(*)` after a join counts payments. Also check the neighbours of each expected value: `grade` accepts a number within 1%, so with an expected 100 an answer of 99 passes, and a case on a small count such as 13 is stricter.
+**The cases.** Cover different ways to be wrong: a plain count, a filter on a value, a total that needs the cents unit, and at least one **join**. A join is where an analyst agent fails in ways a single table never shows: it picks a wrong key, or counts an order twice because the order has two payments. A set of five single-table cases can pass at 5 of 5 and say nothing about that. Pick a join whose answer no single-table count gives: in the model set it is the number of completed orders paid by credit card, 37, while the card-only counts are 51 and 55. Write the ground-truth SQL carefully: `COUNT(DISTINCT O.ID)` counts orders, `COUNT(*)` after a join counts payments. Also check the neighbours of each expected value: `grade` accepts a number within 1%, so with an expected 100 an answer of 99 passes, and a case on a small count such as 13 is stricter.
 
 ![The question "How many completed orders were paid by credit card?" needs RAW_ORDERS filtered to STATUS = completed (67 of 99 orders) joined on P.ORDER_ID = O.ID to RAW_PAYMENTS filtered to PAYMENT_METHOD = credit_card (55 of 113 payments). After the join, COUNT(*) gives 39 because it counts payments, and COUNT(DISTINCT O.ID) gives 37 because it counts orders, which is the expected value. The single-table counts on RAW_PAYMENTS, 55 credit card payments and 51 orders with a card payment, are neither the answer, so this case catches an agent that skips the join.](../../images/stage8/capstone_brief/join_case.png)
 
 **The wrapper.** `evaluate(client, conn)` runs `prepare`, builds the cases and calls `run_evals` with an `agent` that runs your `answer`. The same `run_evals` can later grade a different agent on the same cases, which is how you compare two versions.
 
-When a case fails, read the answer, then the SQL the agent ran. Either the agent made a mistake, or the case did. Do not widen the tolerance to make a report green.
+The checker prints only the count. To read the cases yourself, run `uv run python -m exercises.stage8.analyst_eval`: the file ends with a block that runs `evaluate` and prints, for every case, the id, PASS or FAIL, the reason and the answer. It costs about what the live check costs.
+
+When a case fails, read its reason and answer there. To see the SQL the agent ran, ask that question in `uv run python -m exercises.stage8.analyst_agent`, which prints it. Either the agent made a mistake, or the case did. Do not widen the tolerance to make a report green.
 
 ## Extending it
 
@@ -115,10 +117,10 @@ When a case fails, read the answer, then the SQL the agent ran. Either the agent
 
 ## Walkthrough
 
-1. Open `exercises/stage8/analyst_agent.py`. The tools, `check_sql` and `prepare` are ready-made. Write `schema_context`, then `answer`. Press `v`. The fixed checks use a fake client and a fake connection. The live check asks for the credit card total in dollars and expects `871` and `end_turn`. It only looks for `871` in the answer, so `87100` would pass too: the fixed check is what requires the cents sentence in your system prompt. If the answer is worded differently, press `v` again.
-2. Try the agent: `uv run python -m exercises.stage8.analyst_agent`. Ask something the eval does not cover, and read the SQL it prints.
-3. Open `exercises/stage8/analyst_eval.py`. The grader, `build_cases`, `run_evals` and the import of your `answer` are ready-made. Write `CASES` with at least 5 cases, one of them a join, then `evaluate`. Press `v`. The live check expects at least 4 cases passed.
-4. Read the `reason` of any case that failed, and the SQL the agent ran for it.
+1. Open `exercises/stage8/analyst_agent.py`. The tools, `check_sql` and `prepare` are ready-made. Write `schema_context`, then `answer`. Press `v`. The fixed checks use a fake client and a fake connection. The live check asks for the credit card total in dollars and expects `871` and `end_turn`. It only looks for `871` in the answer, so `87100` would pass too: the fixed check is what requires the cents sentence in your system prompt. If the answer is worded differently, press `v` again. To read the answer, run the file in step 2 and ask the same question.
+2. Try the agent: `uv run python -m exercises.stage8.analyst_agent`. Ask the credit card question, then something the eval does not cover, and read the SQL it prints.
+3. Open `exercises/stage8/analyst_eval.py`. The grader, `build_cases`, `run_evals` and the import of your `answer` are ready-made. Write `CASES` with at least 5 cases, one of them a join, then `evaluate`. Press `v`. The live check expects at least 5 cases and at least 4 of them passed: a count, not a rate, so keep the pass rate high yourself as you add cases.
+4. Run `uv run python -m exercises.stage8.analyst_eval` and read the `reason` and the `answer` of any case that failed. Ask that question in `analyst_agent` to see the SQL the agent ran for it.
 
 ## Docs
 

@@ -211,7 +211,7 @@ If `[learn]` uses MFA, each check that touches Snowflake opens a new connection 
 | 3 | The agent loop | A loop that runs until `end_turn`, stop reasons and `max_turns`, tool errors returned as results |
 | 4 | Guardrails | `check_sql`, an allowlist for SQL; a read-only session with `LEARN_WH`, a 30-second timeout and the `learn-agent` query tag; a token budget; an approval step before `run_sql` |
 | 5 | MCP | A Snowflake MCP server with `run_sql` and `describe_table` behind `check_sql` and a `LEARN_READER` session tagged `learn-mcp`; a stdio client; an agent whose tools come from the server; the server in Claude Code and Cursor, and the Snowflake-managed MCP server |
-| 6 | Cortex Agents | Nothing: lessons on Cortex Agents (`CREATE AGENT`, the run API) and Snowflake Intelligence, read-along because they need a credit card on a trial account |
+| 6 | Cortex Agents | Nothing: lessons on Cortex Agents (`CREATE AGENT`, the run API) and Snowflake Intelligence (now called Snowflake CoWork), read-along because they need a credit card on a trial account |
 | 7 | Evals | Eval cases whose true answers come from SQL, a `grade` function with a 1% tolerance, and `run_evals`, a runner that counts passes and records an agent that raises as a failed case |
 | 8 | Capstone | A data analyst agent for `LEARN_SNOWFLAKE.RAW` with a schema map in its prompt, the Stage 4 guard and budget and a list of the SQL it ran, then an eval set with a join case and a pass rate (builds on Stage 4) |
 

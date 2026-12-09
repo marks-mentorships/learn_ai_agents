@@ -20,10 +20,14 @@ question) from analyst_agent.py. Return the run_evals dict as it is.
 
 The live check runs evaluate on your real Claude client and Snowflake connection. It
 expects at least 5 cases and at least 4 of them passed. Each case calls Claude 2 to 5
-times; read the reasons of a case that fails: the model may have worded a number
-differently, or the case may be wrong. Lesson: lessons/stage8/capstone_brief.html
+times. The checker prints only the count. To read the reason and the answer of each
+case, run the file yourself:
+    uv run python -m exercises.stage8.analyst_eval
+The model may have worded a number differently, or the case may be wrong.
+Lesson: lessons/stage8/capstone_brief.html
 """
 
+import os
 import re
 from decimal import Decimal
 
@@ -181,14 +185,14 @@ def run_evals(client, conn, cases: list[dict], agent=answer) -> dict:
     results = []
     for case in cases:
         try:
-            answer = agent(client, conn, case["question"])["answer"]
+            text = agent(client, conn, case["question"])["answer"]
         except Exception as e:
-            answer, verdict = "", {"passed": False, "reason": f"error: {type(e).__name__}: {e}"}
+            text, verdict = "", {"passed": False, "reason": f"error: {type(e).__name__}: {e}"}
         else:
-            verdict = grade(answer, case["expected"])
+            verdict = grade(text, case["expected"])
         results.append({
             "id": case["id"], "question": case["question"], "expected": case["expected"],
-            "answer": answer, "passed": verdict["passed"], "reason": verdict["reason"],
+            "answer": text, "passed": verdict["passed"], "reason": verdict["reason"],
         })
     passed = sum(1 for r in results if r["passed"])
     total = len(results)
@@ -198,3 +202,19 @@ def run_evals(client, conn, cases: list[dict], agent=answer) -> dict:
 def evaluate(client, conn) -> dict:
     # TODO: prepare(conn), build_cases(conn, CASES), then return run_evals(...) with an agent that calls answer()
     raise NotImplementedError("Write evaluate(): build the cases and run them through run_evals with the analyst agent.")
+
+
+if __name__ == "__main__":
+    import anthropic
+    import snowflake.connector
+    from dotenv import load_dotenv
+
+    load_dotenv()
+    client = anthropic.Anthropic()
+    conn = snowflake.connector.connect(connection_name=os.environ.get("SNOWFLAKE_CONNECTION", "learn"))
+    report = evaluate(client, conn)
+    for r in report["results"]:
+        print(f"{r['id']}: {'PASS' if r['passed'] else 'FAIL'}")
+        print(f"  reason: {r['reason']}")
+        print(f"  answer: {r['answer']}")
+    print(f"{report['passed']} of {report['total']} passed")

@@ -269,14 +269,14 @@ def run_evals(client, conn, cases: list[dict], agent=run_agent) -> dict:
     results = []
     for case in cases:
         try:
-            answer = agent(client, conn, case["question"])["answer"]
+            text = agent(client, conn, case["question"])["answer"]
         except Exception as e:
-            answer, verdict = "", {"passed": False, "reason": f"error: {type(e).__name__}: {e}"}
+            text, verdict = "", {"passed": False, "reason": f"error: {type(e).__name__}: {e}"}
         else:
-            verdict = grade(answer, case["expected"])
+            verdict = grade(text, case["expected"])
         results.append({
             "id": case["id"], "question": case["question"], "expected": case["expected"],
-            "answer": answer, "passed": verdict["passed"], "reason": verdict["reason"],
+            "answer": text, "passed": verdict["passed"], "reason": verdict["reason"],
         })
     passed = sum(1 for r in results if r["passed"])
     total = len(results)
@@ -286,3 +286,19 @@ def run_evals(client, conn, cases: list[dict], agent=run_agent) -> dict:
 def run_default(client, conn) -> dict:
     prepare(conn)
     return run_evals(client, conn, build_cases(conn, CASES))
+
+
+if __name__ == "__main__":
+    import anthropic
+    import snowflake.connector
+    from dotenv import load_dotenv
+
+    load_dotenv()
+    client = anthropic.Anthropic()
+    conn = snowflake.connector.connect(connection_name=os.environ.get("SNOWFLAKE_CONNECTION", "learn"))
+    report = run_default(client, conn)
+    for r in report["results"]:
+        print(f"{r['id']}: {'PASS' if r['passed'] else 'FAIL'}")
+        print(f"  reason: {r['reason']}")
+        print(f"  answer: {r['answer']}")
+    print(f"{report['passed']} of {report['total']} passed")

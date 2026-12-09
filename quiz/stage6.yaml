@@ -7,9 +7,9 @@ questions:
     options:
       a: "A Cortex Agent has no tools, so it can only answer from what the model already knows"
       b: "A Cortex Agent still needs your Python loop, which calls Snowflake instead of Anthropic"
-      c: "Snowflake runs the plan, tool and reflect loop for you"
-      d: "A Cortex Agent can read only one table, while your Stage 3 agent can read any table it is granted"
-    answer: c
+      c: "A Cortex Agent reads only one table, while your Stage 3 agent can read any table it is granted"
+      d: "A Cortex Agent has Snowflake run the plan, tool and reflect loop, so you write no loop code"
+    answer: d
     explanation: |
       Both are agents: a model in a loop that calls tools. In Stage 3 your Python code runs the loop. In a Cortex Agent, Snowflake plans, calls the tools and reflects on the results.
     related_item: cortex_agents
@@ -19,11 +19,11 @@ questions:
     type: multiple_choice
     prompt: "A Cortex Agent has a tool of type cortex_analyst_text_to_sql. What does that tool need in tool_resources?"
     options:
-      a: "A semantic_view that describes the tables and columns"
-      b: "A search_service that indexes the documents it should search through"
-      c: "A warehouse name, because the tool must run the SQL it writes on its own compute"
-      d: "An allow-list of SQL first words, like the check_sql guard in Stage 4"
-    answer: a
+      a: "A search_service that indexes the unstructured documents it should search through"
+      b: "A semantic_view that describes the tables and columns it writes SQL over"
+      c: "A model name that the tool calls to turn your question into SQL"
+      d: "An allow-list of first words that the tool checks before running SQL"
+    answer: b
     explanation: |
       Cortex Analyst writes SQL from a semantic view, which says what the columns mean. A `search_service` belongs to the `cortex_search` tool, which finds passages in unstructured text.
     related_item: cortex_agents
@@ -33,11 +33,11 @@ questions:
     type: multiple_choice
     prompt: "Where does the agent loop run, and who pays the cost, for a Cortex Agent compared with your hand-built agent?"
     options:
-      a: "On your computer for both, billed only by Snowflake, because both read Snowflake tables"
-      b: "In Snowflake for both, billed only by Anthropic, because both use a Claude model"
-      c: "On your computer for the Cortex Agent and in Snowflake for yours, with the same bill"
-      d: "In Snowflake for the Cortex Agent, billed as Cortex tokens plus warehouse time. On your computer for yours, billed as Anthropic tokens plus warehouse time"
-    answer: d
+      a: "In Snowflake for the Cortex Agent and on your computer for yours, billed by Cortex and Anthropic"
+      b: "On your computer for both and billed only by Snowflake, since both read data from Snowflake tables"
+      c: "In Snowflake for both and billed only by Anthropic, since both call a Claude model to pick the tools"
+      d: "On your computer for the Cortex Agent and in Snowflake for yours, and billed the same for both"
+    answer: a
     explanation: |
       The Cortex Agent loop runs in Snowflake. Orchestration and Cortex Analyst are billed per token, and queries use a warehouse. Your Stage 3 loop runs on your machine and calls Anthropic, so the tokens are billed by Anthropic.
     related_item: cortex_agents
@@ -48,10 +48,10 @@ questions:
     prompt: "You create the SNOWFLAKE_INTELLIGENCE_OBJECT_DEFAULT object. A new agent is not on users' list. What is missing?"
     options:
       a: "GRANT USAGE on the agent to PUBLIC, because the list is built from grants alone"
-      b: "ALTER SNOWFLAKE INTELLIGENCE ... ADD AGENT for that agent"
-      c: "CREATE AGENT again with OR REPLACE, which adds the agent to the object's list"
-      d: "Nothing. Users see every agent in the account once the object exists"
-    answer: b
+      b: "CREATE AGENT again with OR REPLACE, because that call adds the agent to the object's list"
+      c: "ALTER SNOWFLAKE INTELLIGENCE ... ADD AGENT, because the object lists only added agents"
+      d: "Nothing, because users see every agent in the account once the object exists"
+    answer: c
     explanation: |
       Once the object exists, an agent must be added to it to be visible in the list. An admin with `MODIFY` on the object runs `ALTER SNOWFLAKE INTELLIGENCE SNOWFLAKE_INTELLIGENCE_OBJECT_DEFAULT ADD AGENT <db.schema.agent>`.
     related_item: snowflake_intelligence
@@ -61,11 +61,11 @@ questions:
     type: multiple_choice
     prompt: "You start a free trial and want to try a Cortex Agent. What do you need to do first?"
     options:
-      a: "Nothing. AI features are on for every trial, and they use free credits like the warehouse does"
+      a: "Nothing, because AI features are on for every trial and use free credits like the warehouse"
       b: "Upgrade to a paid account, because Cortex features are not available on any trial"
-      c: "Add a credit card. AI features stay off until then, and the card does not end the trial"
-      d: "Ask an administrator for the CORTEX_USER role, which nobody has by default"
-    answer: c
+      c: "Ask an administrator for the CORTEX_USER role, because nobody has that role by default"
+      d: "Add a credit card, because AI features stay off until then and it does not end the trial"
+    answer: d
     explanation: |
       Snowflake's docs say AI features are disabled by default on self-service trial accounts until you add a credit card. Adding one does not upgrade the trial or end it, and AI usage draws on your free credits.
     related_item: snowflake_intelligence

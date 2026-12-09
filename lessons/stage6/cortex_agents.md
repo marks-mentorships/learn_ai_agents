@@ -88,7 +88,7 @@ With `stream` on, you get server-sent events, one after another. Some are `respo
 
 Question: "Which payment method has the highest total in `RAW_PAYMENTS`?"
 
-**Hand-built (Stage 3).** You own the loop:
+**Hand-built (Stages 3 and 4).** You own the loop:
 
 ```python
 result = run_agent(client, conn, "Which payment method has the highest total in RAW_PAYMENTS?")
@@ -114,7 +114,7 @@ print(reply.json())
 
 This is read-along code. The course does not run it. The account URL and the token come from your own account, and the token type depends on how you authenticate, so check the docs before you use it.
 
-Both versions should end with `credit_card`, and the total 87100, if the semantic view is right. The hand-built agent got there because you wrote the SQL guard and the loop. The Cortex Agent got there because the semantic view told Cortex Analyst what `PAYMENT_METHOD` and `AMOUNT` mean.
+Both versions should end with `credit_card`, and the total 87100 cents ($871), if the semantic view is right. The hand-built agent got there because you wrote the SQL guard and the loop. The Cortex Agent got there because the semantic view told Cortex Analyst what `PAYMENT_METHOD` and `AMOUNT` mean.
 
 ## Trade-offs
 

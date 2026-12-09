@@ -15,7 +15,7 @@ Your cases hold the true answer. The agent answers in a sentence. Something has 
 
 Why a tolerance? An agent that answers `871` for `871.0`, or `$870.99`, got the fact right. For a count, 1% is generous: 1% of 99 is 0.99, so 98 and 100 both fail, which is what you want. For a total of 87,100 it allows a difference of 871, which may be too loose for your data. The tolerance is a choice you make for each question, and a tolerance you widen to make a case pass means the eval stopped telling you something.
 
-The weakness: `any` number. "I counted 5 orders in March and 99 in total" passes for 99, and so would "98 orders, and 99 is not right". A fact grader is fooled by an answer that contains the right number in the wrong sentence. With short one-sentence answers, which your system prompt asks for, that is rare, and the report shows you the answer, so you can see it when it happens.
+The weakness: `any` number. "I counted 5 orders in March and 99 in total" passes for 99, and so would "98 orders, and 99 is not right". A fact grader is fooled by an answer that contains the right number in the wrong sentence. With short one-sentence answers, which your system prompt asks for, that is rare, and when you run the file yourself it prints each answer, so you can see it when it happens.
 
 **LLM-as-judge.** Ask a second model call to read the question, the expected answer and the agent's answer, and say pass or fail. This is for answers that have no single number or phrase: a summary, a tone, whether an explanation is correct. It needs a prompt like this one, shown here as an example only. This course does not run it:
 
@@ -58,7 +58,7 @@ The `reason` is for you, later, reading a failure. A bare `False` tells you noth
 
 ### When the agent raises
 
-A real run can fail in the middle: the API times out, a rate limit hits, a query the guard blocks comes up through your code. If `run_evals` lets that exception out, you lose the results of the cases that already ran, and a flaky network looks like a broken agent. So an exception becomes a result:
+A real run can fail in the middle: the API times out, a rate limit hits, an agent that raises when the guard blocks a query lets that error come up through your code. If `run_evals` lets that exception out, you lose the results of the cases that already ran, and a flaky network looks like a broken agent. So an exception becomes a result:
 
 ```python
 {"id": "status", ..., "answer": "", "passed": False, "reason": "error: RuntimeError: API timed out"}
@@ -68,14 +68,16 @@ and the loop goes on. The case still counts in `total`, since a case that did no
 
 ## Reading a failure
 
-A failed case has one of three causes. Read the `answer` and the `reason` before you change anything:
+The live check shows only a pass or a fail and the count. To read each case, run the file yourself: `uv run python -m exercises.stage7.run_evals`. Its last lines are a block that runs `run_default` and prints, for every case, the id, PASS or FAIL, the `reason` and the `answer`. It calls Claude and Snowflake, so it costs what the live check costs.
+
+A failed case has one of four causes. Read the `answer` and the `reason` before you change anything:
 
 | What you see | Likely cause | What to change |
 |---|---|---|
-| The answer has a wrong number, and the agent's SQL used the wrong filter | The agent is wrong | The system prompt or the tool descriptions, then run all cases again |
+| The answer has a wrong number, and the agent's query, which you can find in Snowflake's query history by the tag `learn-agent`, used the wrong filter | The agent is wrong | The system prompt or the tool descriptions, then run all cases again |
 | The answer looks right, and `expected` or the question has a different unit or meaning | The case is wrong | The case |
 | The answer is right in words, and the grader says no, for example "ninety-nine" | The grader is too strict | `grade`, with a new row in its test table |
-| A reason that starts with `error:` | The run broke, not the agent | The cause named in the reason: key, quota, network, a blocked query |
+| A reason that starts with `error:` | The run broke, not the agent | The cause named in the reason: key, quota, network |
 
 Do not widen the tolerance or delete the case to turn the report green. An eval that only ever passes tells you nothing.
 
@@ -101,4 +103,4 @@ The `run_default` live check asks 3 questions, so it costs about 3 x $0.00085 = 
 ## Walkthrough
 
 1. Open `exercises/stage7/grade.py`. `NUMBER` is ready-made. Write `grade`. Press `v`. The fixed check passes a table of answers and expected values. There is no live check.
-2. Open `exercises/stage7/run_evals.py`. The agent, `grade`, `build_cases` and three cases are ready-made, and `run_default` builds the cases and runs them. Write `run_evals`. Press `v`. The live check runs `run_default` against your real Snowflake and Claude, and expects at least 2 of the 3 cases to pass. If it is 1 of 3, read the `reason` of each result: Claude may have worded an answer differently, and then you press `v` again.
+2. Open `exercises/stage7/run_evals.py`. The agent, `grade`, `build_cases` and three cases are ready-made, and `run_default` builds the cases and runs them. Write `run_evals`. Press `v`. The live check runs `run_default` against your real Snowflake and Claude, and expects at least 2 of the 3 cases to pass. If it is 1 of 3, run `uv run python -m exercises.stage7.run_evals` and read the `reason` and the `answer` of each case: Claude may have worded an answer differently, and then you press `v` again.

@@ -21,7 +21,9 @@ in the order of the cases. pass_rate is passed / total, and 0.0 when there are n
 The live check runs run_default, which asks the real agent the 3 questions. It calls
 Claude 2 to 4 times per case. It expects the keys passed, total and results, and at
 least 2 of the 3 cases passed: a model can word an answer so that a case fails, so
-one miss is not an error in your code. Read the reasons of a failed case.
+one miss is not an error in your code. The checker prints only the count, so to read
+the reason and the answer of each case, run the file yourself:
+    uv run python -m exercises.stage7.run_evals
 
 `client` is an anthropic.Anthropic client and `conn` a Snowflake connection. The
 checker passes in fakes first, then real ones. Lesson: lessons/stage7/grading_answers.html
@@ -302,3 +304,19 @@ def run_evals(client, conn, cases: list[dict], agent=run_agent) -> dict:
 def run_default(client, conn) -> dict:
     prepare(conn)
     return run_evals(client, conn, build_cases(conn, CASES))
+
+
+if __name__ == "__main__":
+    import anthropic
+    import snowflake.connector
+    from dotenv import load_dotenv
+
+    load_dotenv()
+    client = anthropic.Anthropic()
+    conn = snowflake.connector.connect(connection_name=os.environ.get("SNOWFLAKE_CONNECTION", "learn"))
+    report = run_default(client, conn)
+    for r in report["results"]:
+        print(f"{r['id']}: {'PASS' if r['passed'] else 'FAIL'}")
+        print(f"  reason: {r['reason']}")
+        print(f"  answer: {r['answer']}")
+    print(f"{report['passed']} of {report['total']} passed")

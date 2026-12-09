@@ -59,4 +59,4 @@ def evaluate(client, conn) -> dict:
     return run_evals(client, conn, cases, agent=agent)
 ```
 
-The live check expects at least 5 cases and at least 4 of them passed. A case that fails is information: read its `reason` and the SQL the agent ran, and decide whether the agent or the case is wrong.
+The live check expects at least 5 cases and at least 4 of them passed. A case that fails is information: run `uv run python -m exercises.stage8.analyst_eval` and read its `reason` and answer, ask that question in `uv run python -m exercises.stage8.analyst_agent` to see the SQL the agent ran, and decide whether the agent or the case is wrong.

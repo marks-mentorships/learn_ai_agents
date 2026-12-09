@@ -23,7 +23,7 @@ ALTER SNOWFLAKE INTELLIGENCE SNOWFLAKE_INTELLIGENCE_OBJECT_DEFAULT
   ADD AGENT LEARN_SNOWFLAKE.RAW.PAYMENTS_AGENT;
 ```
 
-Snowflake also creates the object by itself the first time you change the settings in Snowsight. `DROP AGENT` takes an agent off the list again.
+Snowflake also creates the object by itself the first time you change the settings in Snowsight. To take an agent off the list again, use `ALTER SNOWFLAKE INTELLIGENCE SNOWFLAKE_INTELLIGENCE_OBJECT_DEFAULT DROP AGENT <database.schema.agent>`. It removes the agent from the list only. A plain `DROP AGENT` deletes the agent itself.
 
 ## Who can do what
 
@@ -55,7 +55,7 @@ The advice from Stage 0 still holds. An agent that chats well can still be wrong
 ## Access and cost
 
 - It uses the same Cortex access as agents: the `SNOWFLAKE.CORTEX_USER` or `SNOWFLAKE.CORTEX_AGENT_USER` database role. `CORTEX_USER` is granted to `PUBLIC` by default.
-- Billing uses the same consumption model as the other Snowflake CoWork and CoCo surfaces. Resource budgets help you watch the spend, and per-user quotas set limits.
+- Usage is billed to your Snowflake account as Cortex consumption.
 - On a trial account, AI features, which include this one, stay off until you add a credit card. The card does not end the trial. Serverless AI features use free credits.
 
 This course does not grade Snowflake Intelligence. If you want to try it, add a card, build a semantic view over `LEARN_SNOWFLAKE.RAW` and follow the docs below. Your hand-built agent from Stages 3 to 5 stays the better way to see every step.

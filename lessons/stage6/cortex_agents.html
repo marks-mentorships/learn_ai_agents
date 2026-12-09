@@ -93,7 +93,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 <p>With <code>stream</code> on, you get server-sent events, one after another. Some are <code>response.text.delta</code> (a piece of the answer), <code>response.tool_use</code> and <code>response.tool_result</code> (a tool call and its result), <code>response</code> (the final output) and <code>done</code>. The docs say clients should handle event types they do not know.</p>
 <h2>The same question, two ways</h2>
 <p>Question: &ldquo;Which payment method has the highest total in <code>RAW_PAYMENTS</code>?&rdquo;</p>
-<p><strong>Hand-built (Stage 3).</strong> You own the loop:</p>
+<p><strong>Hand-built (Stages 3 and 4).</strong> You own the loop:</p>
 <pre><code class="language-python">result = run_agent(client, conn, &quot;Which payment method has the highest total in RAW_PAYMENTS?&quot;)
 print(result[&quot;answer&quot;], result[&quot;turns&quot;], result[&quot;stop&quot;])
 </code></pre>
@@ -111,7 +111,7 @@ reply = requests.post(url, json=body, headers=headers, timeout=60)
 print(reply.json())
 </code></pre>
 <p>This is read-along code. The course does not run it. The account URL and the token come from your own account, and the token type depends on how you authenticate, so check the docs before you use it.</p>
-<p>Both versions should end with <code>credit_card</code>, and the total 87100, if the semantic view is right. The hand-built agent got there because you wrote the SQL guard and the loop. The Cortex Agent got there because the semantic view told Cortex Analyst what <code>PAYMENT_METHOD</code> and <code>AMOUNT</code> mean.</p>
+<p>Both versions should end with <code>credit_card</code>, and the total 87100 cents ($871), if the semantic view is right. The hand-built agent got there because you wrote the SQL guard and the loop. The Cortex Agent got there because the semantic view told Cortex Analyst what <code>PAYMENT_METHOD</code> and <code>AMOUNT</code> mean.</p>
 <h2>Trade-offs</h2>
 <table>
 <thead>
