@@ -12,7 +12,7 @@ Stage 4 needs `LEARN_READER`, granted to `LEARN_ROLE`. Stages 2 and 3 need only 
 
 Stage 5 builds on Stage 4. Its MCP server ships with the Stage 4 guard `check_sql` and the session settings from `prepare` ready-made: `USE ROLE LEARN_READER`, `USE SECONDARY ROLES NONE`, `USE WAREHOUSE LEARN_WH`, the 30-second timeout and a query tag, now `learn-mcp`. Finish Stage 4 first. The Snowflake objects are the same as Stage 4's.
 
-Stages 7 and 8 also build on Stage 4: their scaffolds ship the guard `check_sql` and the session `prepare` ready-made, and the Stage 8 capstone joins the pieces from Stages 1 to 7 in one agent. Stage 8 builds on Stage 4, so finish Stage 4 first. Both stages ask questions about `LEARN_SNOWFLAKE.RAW` only, with the Snowflake objects from Stage 4. Stage 6 is lessons only: it needs nothing, and the course never connects to Cortex Agents or Snowflake Intelligence for you. On a trial account those features stay off until you add a credit card, which does not end the trial, so you can read the lessons without one.
+Stages 7 and 8 also build on Stage 4: their scaffolds ship the guard `check_sql` and the session `prepare` ready-made, and the Stage 8 capstone joins the pieces from Stages 1 to 7 in one agent. Stage 8 builds on Stage 4, so finish Stage 4 first. Both stages ask questions about `LEARN_SNOWFLAKE.RAW` only, with the Snowflake objects from Stage 4. Stage 6 is lessons only: it needs nothing, and the course never connects to Cortex Agents or Snowflake CoWork for you. On a trial account those features stay off until you add a credit card, which does not end the trial, so you can read the lessons without one.
 
 You should already be comfortable with:
 
@@ -205,13 +205,13 @@ If `[learn]` uses MFA, each check that touches Snowflake opens a new connection 
 
 | Stage | Topic | You build |
 | --- | --- | --- |
-| 0 | Working with agents | Nothing yet: lessons on agents, context, tools and MCP, safety and Cortex Code |
+| 0 | Working with agents | Nothing yet: lessons on agents, context, tools and MCP, safety and Cortex Code (CoCo), including automations, skills and admin settings |
 | 1 | Your first Claude calls | A first call, a system prompt for SQL and structured output with a forced tool |
 | 2 | Tools | `run_sql` and `describe_table` on Snowflake, their tool definitions, one tool round trip |
 | 3 | The agent loop | A loop that runs until `end_turn`, stop reasons and `max_turns`, tool errors returned as results |
 | 4 | Guardrails | `check_sql`, an allowlist for SQL; a read-only session with `LEARN_WH`, a 30-second timeout and the `learn-agent` query tag; a token budget; an approval step before `run_sql` |
 | 5 | MCP | A Snowflake MCP server with `run_sql` and `describe_table` behind `check_sql` and a `LEARN_READER` session tagged `learn-mcp`; a stdio client; an agent whose tools come from the server; the server in Claude Code and Cursor, and the Snowflake-managed MCP server |
-| 6 | Cortex Agents | Nothing: lessons on Cortex Agents (`CREATE AGENT`, the run API) and Snowflake Intelligence (now called Snowflake CoWork), read-along because they need a credit card on a trial account |
+| 6 | Cortex Agents | Nothing: lessons on Cortex Agents (`CREATE AGENT`, Agent Studio, the run API), Snowflake CoWork (formerly Snowflake Intelligence), and MCP & tools with the AI Gateway, read-along because they need a credit card on a trial account |
 | 7 | Evals | Eval cases whose true answers come from SQL, a `grade` function with a 1% tolerance, and `run_evals`, a runner that counts passes and records an agent that raises as a failed case |
 | 8 | Capstone | A data analyst agent for `LEARN_SNOWFLAKE.RAW` with a schema map in its prompt, the Stage 4 guard and budget and a list of the SQL it ran, then an eval set with a join case and a pass rate (builds on Stage 4) |
 

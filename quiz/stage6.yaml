@@ -69,3 +69,73 @@ questions:
     explanation: |
       Snowflake's docs say AI features are disabled by default on self-service trial accounts until you add a credit card. Adding one does not upgrade the trial or end it, and AI usage draws on your free credits.
     related_item: snowflake_intelligence
+
+  - id: stage6_06
+    difficulty: medium
+    type: multiple_choice
+    prompt: "You edit a Cortex Agent in SQL with ALTER AGENT ... MODIFY LIVE VERSION SET SPECIFICATION and send only a new tools list. What happens?"
+    options:
+      a: "The tools list is merged into the existing specification and the rest stays"
+      b: "Snowflake rejects the statement, because you must use CREATE OR REPLACE AGENT"
+      c: "The new specification completely replaces the old one, so the other parts are gone"
+      d: "Only the instructions are kept, because the tools list is read from the semantic view"
+    answer: c
+    explanation: |
+      The docs say "The new specification completely replaces the existing one." Send the whole YAML, with the model, instructions, tools and tool resources, not only the part you changed. Agent Studio in Snowsight builds the same agent object.
+    related_item: cortex_agents
+
+  - id: stage6_07
+    difficulty: medium
+    type: multiple_choice
+    prompt: "Claude, running on someone's laptop, must query your Snowflake data through MCP. What do you create?"
+    options:
+      a: "A server on the AI Gateway MCP & Tools page, which connects outward to third-party tools"
+      b: "A Snowflake-managed MCP server with CREATE MCP SERVER, which clients call into"
+      c: "A second Cortex Agent for each person, because MCP clients cannot call a server"
+      d: "A new AI Gateway, because every MCP client needs its own gateway"
+    answer: b
+    explanation: |
+      The Snowflake-managed MCP server exposes your data to outside AI clients. The MCP & Tools page works the other way: it lets CoCo and agents reach third-party servers. An account has one AI Gateway, named `SNOWFLAKE`.
+    related_item: mcp_tools_ai_gateway
+
+  - id: stage6_08
+    difficulty: hard
+    type: multiple_choice
+    prompt: "A role has USAGE on your MCP server, which exposes a Cortex Agent tool. The role has no privileges on the agent. What can it do?"
+    options:
+      a: "Call the agent, because USAGE on the server includes its tools"
+      b: "Call the agent, because MCP calls skip the usual privilege checks"
+      c: "Run SQL on any table, because the server connects as ACCOUNTADMIN"
+      d: "Reach the server, but not use the agent tool until it also has privileges on the tool"
+    answer: d
+    explanation: |
+      The docs say "Access to the MCP Server does not give access to the tools." Grant privileges on each tool too. Do not expose `SYSTEM_EXECUTE_SQL` next to an agent, because a client could skip the agent and its governance.
+    related_item: mcp_tools_ai_gateway
+
+  - id: stage6_09
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A finance role must review AI spend and read every user's traces, but not send requests through the gateway. What grant fits?"
+    options:
+      a: "GRANT USAGE ON AI GATEWAY SNOWFLAKE, because USAGE covers reading traces"
+      b: "GRANT MONITOR ON AI GATEWAY SNOWFLAKE, because MONITOR reads usage data and all traces"
+      c: "GRANT CORTEX_USER, because that database role lets a role read all traces"
+      d: "No grant, because every role sees every user's traces by default"
+    answer: b
+    explanation: |
+      `USAGE` lets a role send inference requests, and it does not grant model access. `MONITOR` lets a role query usage data and read every user's traces. Without `MONITOR`, a role sees only its own traces.
+    related_item: mcp_tools_ai_gateway
+
+  - id: stage6_10
+    difficulty: easy
+    type: multiple_choice
+    prompt: "Snowflake renamed Snowflake Intelligence to Snowflake CoWork. What changed in the SQL?"
+    options:
+      a: "Nothing. The object and default name are still SNOWFLAKE_INTELLIGENCE_OBJECT_DEFAULT"
+      b: "The object is now SNOWFLAKE_COWORK, and the old name no longer works"
+      c: "The privileges were renamed, so CREATE SNOWFLAKE INTELLIGENCE became CREATE COWORK"
+      d: "ALTER SNOWFLAKE INTELLIGENCE ... ADD AGENT was removed, and agents are always listed"
+    answer: a
+    explanation: |
+      The product name changed. The SQL did not: the object, the privileges and the default name still say `SNOWFLAKE_INTELLIGENCE`. You will see both names in the docs.
+    related_item: snowflake_intelligence
