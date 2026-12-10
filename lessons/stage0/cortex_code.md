@@ -36,7 +36,7 @@ The first run asks you to pick a connection. Then you type requests in plain Eng
 
 An **automation** turns a prompt into a run that repeats on a schedule. Each run happens in a Snowflake-managed sandbox, even when your browser or terminal is closed. Each run leaves a thread you can open to read the messages, tool calls and final answer.
 
-In Snowsight, open CoCo, then **Automations**. Select **Create automation**, start from a template or from scratch, then give it a title, an instruction, a model, a frequency, a time and a time zone. Automations you make in the CLI, in Snowsight or in CoCo Desktop are the same objects, so you can manage them from any of them.
+In Snowsight, select **Automations** in the left menu. Select **Create automation**, start from a template or from scratch, then give it a title, an instruction, a model, a frequency, a time and a time zone. Automations you make in the CLI, in Snowsight or in CoCo Desktop are the same objects, so you can manage them from any of them.
 
 Behind the page, each automation is an `AGENT TASK` object in your personal database, in the `USER$.PUBLIC` schema. It needs no warehouse. A run uses your default role, not the role you had active when you created it.
 
@@ -67,7 +67,7 @@ This is read-along. The course does not run it. The first line stops everyone bu
 
 A **skill** is a packaged set of instructions that gives CoCo a specialized ability. In Snowsight you run a skill by typing `/` in the message box. Snowflake ships built-in skills, and you can add your own. A skill needs an active warehouse, because it runs queries on it.
 
-In Snowsight, **AI & ML** then **Skills and plugins** is the catalog. Someone with the right privileges can browse the skills, change who has access, change the owner or delete one. You can share a skill with a link. Pasting the link into the message box installs it. Sharing is rolling out in stages, so it may not be on in your account yet.
+In Snowsight, **AI** then **Skills and plugins** is the catalog. Someone with the right privileges can browse the skills, change who has access, change the owner or delete one. You can share a skill with a link. Pasting the link into the message box installs it. Sharing is rolling out in stages, so it may not be on in your account yet.
 
 The catalog lists **skills and plugins**, but CoCo in Snowsight runs skills only. You cannot install or use a plugin in the Snowsight chat.
 
@@ -91,11 +91,11 @@ A skill is like the rules file from the context lesson, with a name you can call
 
 ## Admin settings (CoCo Admin)
 
-An account administrator turns CoCo on from **AI & ML**, then **CoCo Admin**. The page is in preview. Only `ACCOUNTADMIN` can see it, with one exception: a role that has `CREATE AGENT` on the `CORTEX_CODE.CONFIG` schema can manage profiles. Before CoCo is on, the page shows an **Enable CoCo** button. It walks through three settings:
+An account administrator turns CoCo on from **AI**, then **CoCo Admin**. The page is in preview. Only `ACCOUNTADMIN` can see it, with one exception: a role that has `CREATE AGENT` on the `CORTEX_CODE.CONFIG` schema can manage profiles. Before CoCo is on, the page shows an **Enable CoCo** button. It walks through three settings:
 
 | Setting | What it decides |
 |---|---|
-| Cross-region inference | Where Cortex may process requests. The account parameter is `CORTEX_ENABLED_CROSS_REGION`. `DISABLED` keeps requests in the account's home region. |
+| Cross-region inference | Where Cortex may process requests. The account parameter is `CORTEX_ENABLED_CROSS_REGION`. `DISABLED` keeps requests in the account's home region. The dialog does not offer it: set `DISABLED` with `ALTER ACCOUNT`. |
 | User and role access | Who gets the `CORTEX_AGENT_USER` database role (CoCo and Cortex Agents only) or the `CORTEX_USER` database role (all Cortex AI features). |
 | Model access | All models, or only the ones you pick. |
 

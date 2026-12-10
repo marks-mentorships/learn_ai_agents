@@ -53,7 +53,7 @@ cortex
 <p>The first run asks you to pick a connection. Then you type requests in plain English, such as &ldquo;find tables with PII tags&rdquo;. In plan mode it asks you to confirm each action.</p>
 <h2>Automations</h2>
 <p>An <strong>automation</strong> turns a prompt into a run that repeats on a schedule. Each run happens in a Snowflake-managed sandbox, even when your browser or terminal is closed. Each run leaves a thread you can open to read the messages, tool calls and final answer.</p>
-<p>In Snowsight, open CoCo, then <strong>Automations</strong>. Select <strong>Create automation</strong>, start from a template or from scratch, then give it a title, an instruction, a model, a frequency, a time and a time zone. Automations you make in the CLI, in Snowsight or in CoCo Desktop are the same objects, so you can manage them from any of them.</p>
+<p>In Snowsight, select <strong>Automations</strong> in the left menu. Select <strong>Create automation</strong>, start from a template or from scratch, then give it a title, an instruction, a model, a frequency, a time and a time zone. Automations you make in the CLI, in Snowsight or in CoCo Desktop are the same objects, so you can manage them from any of them.</p>
 <p>Behind the page, each automation is an <code>AGENT TASK</code> object in your personal database, in the <code>USER$.PUBLIC</code> schema. It needs no warehouse. A run uses your default role, not the role you had active when you created it.</p>
 <table>
 <thead>
@@ -95,7 +95,7 @@ GRANT EXECUTE AGENT TASK ON ACCOUNT TO ROLE automation_user;
 <p><img alt="A CoCo automation: a prompt with a schedule of daily at 9am becomes an AGENT TASK in USER$.PUBLIC. Each run happens in a Snowflake sandbox as your default role and leaves a thread. Next to it, the Skills and plugins page in Snowsight lists skills, which CoCo in Snowsight runs, and plugins, which it does not." src="../../images/stage0/cortex_code/automations_skills.png" /></p>
 <h2>Skills and plugins</h2>
 <p>A <strong>skill</strong> is a packaged set of instructions that gives CoCo a specialized ability. In Snowsight you run a skill by typing <code>/</code> in the message box. Snowflake ships built-in skills, and you can add your own. A skill needs an active warehouse, because it runs queries on it.</p>
-<p>In Snowsight, <strong>AI &amp; ML</strong> then <strong>Skills and plugins</strong> is the catalog. Someone with the right privileges can browse the skills, change who has access, change the owner or delete one. You can share a skill with a link. Pasting the link into the message box installs it. Sharing is rolling out in stages, so it may not be on in your account yet.</p>
+<p>In Snowsight, <strong>AI</strong> then <strong>Skills and plugins</strong> is the catalog. Someone with the right privileges can browse the skills, change who has access, change the owner or delete one. You can share a skill with a link. Pasting the link into the message box installs it. Sharing is rolling out in stages, so it may not be on in your account yet.</p>
 <p>The catalog lists <strong>skills and plugins</strong>, but CoCo in Snowsight runs skills only. You cannot install or use a plugin in the Snowsight chat.</p>
 <p>A skill is like the rules file from the context lesson, with a name you can call. Read a shared skill before you install it, as you would read any script someone sent you.</p>
 <h2>Same habits as any agent</h2>
@@ -115,7 +115,7 @@ GRANT EXECUTE AGENT TASK ON ACCOUNT TO ROLE automation_user;
 <li>CoCo is billed by tokens. Queries it runs on a warehouse are billed as normal compute.</li>
 </ul>
 <h2>Admin settings (CoCo Admin)</h2>
-<p>An account administrator turns CoCo on from <strong>AI &amp; ML</strong>, then <strong>CoCo Admin</strong>. The page is in preview. Only <code>ACCOUNTADMIN</code> can see it, with one exception: a role that has <code>CREATE AGENT</code> on the <code>CORTEX_CODE.CONFIG</code> schema can manage profiles. Before CoCo is on, the page shows an <strong>Enable CoCo</strong> button. It walks through three settings:</p>
+<p>An account administrator turns CoCo on from <strong>AI</strong>, then <strong>CoCo Admin</strong>. The page is in preview. Only <code>ACCOUNTADMIN</code> can see it, with one exception: a role that has <code>CREATE AGENT</code> on the <code>CORTEX_CODE.CONFIG</code> schema can manage profiles. Before CoCo is on, the page shows an <strong>Enable CoCo</strong> button. It walks through three settings:</p>
 <table>
 <thead>
 <tr>
@@ -126,7 +126,7 @@ GRANT EXECUTE AGENT TASK ON ACCOUNT TO ROLE automation_user;
 <tbody>
 <tr>
 <td>Cross-region inference</td>
-<td>Where Cortex may process requests. The account parameter is <code>CORTEX_ENABLED_CROSS_REGION</code>. <code>DISABLED</code> keeps requests in the account&rsquo;s home region.</td>
+<td>Where Cortex may process requests. The account parameter is <code>CORTEX_ENABLED_CROSS_REGION</code>. <code>DISABLED</code> keeps requests in the account&rsquo;s home region. The dialog does not offer it: set <code>DISABLED</code> with <code>ALTER ACCOUNT</code>.</td>
 </tr>
 <tr>
 <td>User and role access</td>

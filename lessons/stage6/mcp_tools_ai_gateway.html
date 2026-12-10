@@ -34,7 +34,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 <tr>
 <td><strong>Made with</strong></td>
 <td><code>CREATE MCP SERVER</code></td>
-<td>A page in Snowsight: <strong>AI &amp; ML</strong>, <strong>AI Gateway</strong>, <strong>MCP &amp; Tools</strong></td>
+<td>A page in Snowsight: <strong>AI</strong>, then <strong>MCP &amp; tools</strong></td>
 </tr>
 <tr>
 <td><strong>Who sets it up</strong></td>
@@ -107,7 +107,7 @@ GRANT USAGE ON MCP SERVER LEARN_SNOWFLAKE.WORK.PAYMENTS_MCP TO ROLE mcp_access_r
 </ul>
 <p>A client reaches the server at <code>https://&lt;account_url&gt;/api/v2/databases/{database}/schemas/{schema}/mcp-servers/{name}</code>. Use hyphens, not underscores, in the account host name, because MCP clients have trouble with underscores. Snowflake OAuth is the default sign-in. For a script that cannot use OAuth, the docs describe a programmatic access token sent as a bearer token. Give a token the least privileged role that works, the same habit as in Stage 0.</p>
 <h2>The MCP &amp; tools page</h2>
-<p>In Snowsight, select <strong>AI &amp; ML</strong>, then <strong>AI Gateway</strong>, then <strong>MCP &amp; Tools</strong>. This is the &ldquo;Tools&rdquo; part of the AI Gateway. An administrator uses it to:</p>
+<p>In Snowsight, select <strong>AI</strong>, then <strong>MCP &amp; tools</strong>. The docs and the release note call this part of the AI Gateway &ldquo;Tools&rdquo; and give the path as AI Gateway, then MCP &amp; Tools. An administrator uses it to:</p>
 <ul>
 <li>Enable servers from a catalog of third-party MCP servers. The release note names Atlassian, GitHub, Google Workspace, Salesforce, Slack and Snowflake.</li>
 <li>Add a custom server by its URL.</li>
@@ -117,7 +117,7 @@ GRANT USAGE ON MCP SERVER LEARN_SNOWFLAKE.WORK.PAYMENTS_MCP TO ROLE mcp_access_r
 <p>Who can administer it: the release note said only <code>ACCOUNTADMIN</code>. The Tools docs now say a role with the <code>SNOWFLAKE$OPS.MCP$ADMIN</code> database role can do it, and you can grant that role to a role other than <code>ACCOUNTADMIN</code>.</p>
 <p>Compare this with Stage 5. There you wrote <code>mcp_agent.py</code> and chose the servers it started. Here an administrator chooses, once, for everyone. The risk is the same one the docs warn about: a third-party server can be wrong or hostile, so check each server and every tool before you enable it.</p>
 <h2>AI Gateway</h2>
-<p>The <strong>AI Gateway</strong> is where Snowflake governs how AI clients reach Cortex models. The docs say it gives platform teams one place to manage model access, attribute spend and review AI activity. In Snowsight, select <strong>AI Gateway</strong> in the menu. Every account has one gateway, named <code>SNOWFLAKE</code>, created for you. Read-only commands show it:</p>
+<p>The <strong>AI Gateway</strong> is where Snowflake governs how AI clients reach Cortex models. The docs say it gives platform teams one place to manage model access, attribute spend and review AI activity. In Snowsight, select <strong>Horizon Catalog</strong>, then <strong>AI Gateway</strong>. Every account has one gateway, named <code>SNOWFLAKE</code>, created for you. Read-only commands show it:</p>
 <pre><code class="language-sql">SHOW AI GATEWAYS;
 DESCRIBE AI GATEWAY SNOWFLAKE;
 </code></pre>
@@ -155,7 +155,7 @@ REVOKE USAGE ON AI GATEWAY SNOWFLAKE FROM ROLE my_role;
 </code></pre>
 <p>These are read-along. A person who reviews cost does not need to send requests, so <code>MONITOR</code> can go to a finance role that has no <code>USAGE</code>. Trace analytics, the charts of usage, errors, tool calls and sessions, is in preview.</p>
 <h2>Where this fits</h2>
-<p>With a hand-built agent, you decide what to log. With Cortex AI in Snowflake, the account owner gets one view across clients: who used which model, how much it cost and what the traces say. That is the same governance idea as the roles and policies in the Snowflake Intelligence lesson.</p>
+<p>With a hand-built agent, you decide what to log. With Cortex AI in Snowflake, the account owner gets one view across clients: who used which model, how much it cost and what the traces say. That is the same governance idea as the roles and policies in the Snowflake CoWork lesson.</p>
 <h2>Access and cost</h2>
 <ul>
 <li>Each tool you expose has its own privileges. The grants on the server and the gateway are only part of the access.</li>

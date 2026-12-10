@@ -22,7 +22,7 @@ text('a thread for each run',500,1040,42);
 text('open it later, kept two months',500,1082,34,'middle',GREY);
 
 text('Snowsight',1500,95,44,'middle',GREY);
-const ty=frame(1040,130,920,600,'browser','AI & ML / Skills and plugins');
+const ty=frame(1040,130,920,600,'browser','AI / Skills and plugins');
 highlight(1075,ty+35,850,140);                    // the point of the page
 rect(1080,ty+40,840,130);
 text('skills',1500,ty+100,46);

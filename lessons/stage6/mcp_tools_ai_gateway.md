@@ -9,7 +9,7 @@ In Stage 0 you learned that MCP lets an agent call tools on a server. Snowflake 
 | | Snowflake-managed MCP server | MCP & tools page |
 |---|---|---|
 | **Direction** | Into Snowflake. An outside client, such as Claude or Cursor, calls tools that run on your data | Out of Snowflake. Your AI clients reach third-party business tools, such as GitHub or Slack |
-| **Made with** | `CREATE MCP SERVER` | A page in Snowsight: **AI & ML**, **AI Gateway**, **MCP & Tools** |
+| **Made with** | `CREATE MCP SERVER` | A page in Snowsight: **AI**, then **MCP & tools** |
 | **Who sets it up** | A role with the privileges to create the object | An administrator who enables each server |
 | **Governed by** | Grants on the server and on each tool | Which servers are enabled, and which tools each one exposes |
 
@@ -56,7 +56,7 @@ A client reaches the server at `https://<account_url>/api/v2/databases/{database
 
 ## The MCP & tools page
 
-In Snowsight, select **AI & ML**, then **AI Gateway**, then **MCP & Tools**. This is the "Tools" part of the AI Gateway. An administrator uses it to:
+In Snowsight, select **AI**, then **MCP & tools**. The docs and the release note call this part of the AI Gateway "Tools" and give the path as AI Gateway, then MCP & Tools. An administrator uses it to:
 
 - Enable servers from a catalog of third-party MCP servers. The release note names Atlassian, GitHub, Google Workspace, Salesforce, Slack and Snowflake.
 - Add a custom server by its URL.
@@ -70,7 +70,7 @@ Compare this with Stage 5. There you wrote `mcp_agent.py` and chose the servers 
 
 ## AI Gateway
 
-The **AI Gateway** is where Snowflake governs how AI clients reach Cortex models. The docs say it gives platform teams one place to manage model access, attribute spend and review AI activity. In Snowsight, select **AI Gateway** in the menu. Every account has one gateway, named `SNOWFLAKE`, created for you. Read-only commands show it:
+The **AI Gateway** is where Snowflake governs how AI clients reach Cortex models. The docs say it gives platform teams one place to manage model access, attribute spend and review AI activity. In Snowsight, select **Horizon Catalog**, then **AI Gateway**. Every account has one gateway, named `SNOWFLAKE`, created for you. Read-only commands show it:
 
 ```sql
 SHOW AI GATEWAYS;
@@ -98,7 +98,7 @@ These are read-along. A person who reviews cost does not need to send requests, 
 
 ## Where this fits
 
-With a hand-built agent, you decide what to log. With Cortex AI in Snowflake, the account owner gets one view across clients: who used which model, how much it cost and what the traces say. That is the same governance idea as the roles and policies in the Snowflake Intelligence lesson.
+With a hand-built agent, you decide what to log. With Cortex AI in Snowflake, the account owner gets one view across clients: who used which model, how much it cost and what the traces say. That is the same governance idea as the roles and policies in the Snowflake CoWork lesson.
 
 ## Access and cost
 

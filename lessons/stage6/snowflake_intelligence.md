@@ -60,7 +60,7 @@ Runs use your role and warehouse, so row access policies and masking policies st
 
 ## Admin settings
 
-An administrator changes how CoWork looks and who can reach it. In Snowsight, go to **AI & ML**, then **Agents**, and select **Open settings**. The CoWork section lets you set:
+An administrator changes how CoWork looks and who can reach it. In Snowsight, the **AI** menu has a **CoWork Admin** entry, labelled preview. The docs describe the settings under **Agents**, then **Open settings**, in the CoWork section. They let you set:
 
 - The display name that users see.
 - A welcome message for when they first open it.
@@ -75,7 +75,7 @@ Other controls are SQL. To restrict a user to CoWork, set the allowed interfaces
 ALTER USER <user_name> SET ALLOWED_INTERFACES = (SNOWFLAKE_INTELLIGENCE);
 ```
 
-The docs also cover private connectivity and redirecting sign-in to your identity provider. The Snowsight AI menu now has a **CoWork Admin** entry, labelled preview. The CoWork docs do not use that name yet, so this lesson sticks to the settings above.
+The docs also cover private connectivity and redirecting sign-in to your identity provider. The CoWork docs do not use the name CoWork Admin yet, so this lesson sticks to the settings above.
 
 ## Access and cost
 

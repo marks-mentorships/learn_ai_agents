@@ -63,7 +63,7 @@ Two points from the docs. A successful `CREATE AGENT` "doesn't guarantee valid t
 
 ## Agent Studio in Snowsight
 
-You do not have to write the YAML by hand. Snowsight has a page for building agents. In the **AI & ML** menu it shows as **Agent Studio**. The docs call the same page **Agents** under **AI & ML**. Select **Create agent**, then:
+You do not have to write the YAML by hand. Snowsight has a page for building agents. In the **AI** menu it shows as **Agent Studio**. The docs call the same page **Agents**. Select **Create agent**, then:
 
 - Add tools, such as Cortex Analyst, Cortex Search, custom tools or web search.
 - Write the orchestration and response instructions.

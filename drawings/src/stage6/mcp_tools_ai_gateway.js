@@ -25,7 +25,7 @@ text('its tables',710,735,34);
 rect(1000,190,480,300);
 text('CoCo, Cortex Agents',1240,255,42);
 text('an admin enables servers',1240,330,34,'middle',GREY);
-text('on the MCP & Tools page',1240,375,34,'middle',GREY);
+text('on the MCP & tools page',1240,375,34,'middle',GREY);
 text('and picks the tools',1240,420,34,'middle',GREY);
 arrow([[1484,340],[1560,335],[1630,340]],{stroke:BLUE,strokeWidth:3.2});
 rect(1630,260,330,170);

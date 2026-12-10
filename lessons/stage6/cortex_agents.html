@@ -78,7 +78,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 <p>The <code>tool_resources</code> key matches each tool by its <code>name</code>. To add document search, you add a second <code>tool_spec</code> of type <code>cortex_search</code> and give its name a <code>search_service</code> entry.</p>
 <p>Two points from the docs. A successful <code>CREATE AGENT</code> &ldquo;doesn&rsquo;t guarantee valid tool specifications&rdquo;, so test the agent before you rely on it. And you need the <code>CREATE AGENT</code> privilege on the schema.</p>
 <h2>Agent Studio in Snowsight</h2>
-<p>You do not have to write the YAML by hand. Snowsight has a page for building agents. In the <strong>AI &amp; ML</strong> menu it shows as <strong>Agent Studio</strong>. The docs call the same page <strong>Agents</strong> under <strong>AI &amp; ML</strong>. Select <strong>Create agent</strong>, then:</p>
+<p>You do not have to write the YAML by hand. Snowsight has a page for building agents. In the <strong>AI</strong> menu it shows as <strong>Agent Studio</strong>. The docs call the same page <strong>Agents</strong>. Select <strong>Create agent</strong>, then:</p>
 <ul>
 <li>Add tools, such as Cortex Analyst, Cortex Search, custom tools or web search.</li>
 <li>Write the orchestration and response instructions.</li>
