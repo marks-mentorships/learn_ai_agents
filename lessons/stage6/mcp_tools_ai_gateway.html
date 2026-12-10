@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>MCP & tools and AI Gateway</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>MCP &amp; tools and AI Gateway</h1>
+<blockquote>
+<p><strong>Before you start.</strong> This lesson is read-along. There is no exercise and no check, and the course never connects to these features for you. On a trial account, Snowflake&rsquo;s AI features stay off until you add a credit card. Adding a card does not end the trial. Read the Tools and MCP lesson from Stage 0 and the Cortex Agents lesson first.</p>
+</blockquote>
+<p>In Stage 0 you learned that MCP lets an agent call tools on a server. Snowflake uses MCP in two directions, and the names are easy to mix up. This lesson separates them, then covers the AI Gateway that governs Cortex AI access.</p>
+<h2>Two directions</h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Snowflake-managed MCP server</th>
+<th>MCP &amp; tools page</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Direction</strong></td>
+<td>Into Snowflake. An outside client, such as Claude or Cursor, calls tools that run on your data</td>
+<td>Out of Snowflake. Your AI clients reach third-party business tools, such as GitHub or Slack</td>
+</tr>
+<tr>
+<td><strong>Made with</strong></td>
+<td><code>CREATE MCP SERVER</code></td>
+<td>A page in Snowsight: <strong>AI</strong>, then <strong>MCP &amp; tools</strong></td>
+</tr>
+<tr>
+<td><strong>Who sets it up</strong></td>
+<td>A role with the privileges to create the object</td>
+<td>An administrator who enables each server</td>
+</tr>
+<tr>
+<td><strong>Governed by</strong></td>
+<td>Grants on the server and on each tool</td>
+<td>Which servers are enabled, and which tools each one exposes</td>
+</tr>
+</tbody>
+</table>
+<p>The docs say it plainly: to put the data in your account in front of an AI client, use the Snowflake-managed MCP server. The MCP &amp; tools page connects your clients outward.</p>
+<p><img alt="Two arrows through Snowflake. On the left, an outside client such as Claude or Cursor calls a Snowflake-managed MCP server, created with CREATE MCP SERVER, which exposes a Cortex Agent over LEARN_SNOWFLAKE tables; the role needs GRANT USAGE ON MCP SERVER and privileges on each tool. On the right, CoCo and Cortex Agents go out through the MCP &amp; tools page to third-party servers such as GitHub and Slack. The AI Gateway named SNOWFLAKE sits underneath: USAGE lets a role send requests, MONITOR lets it read usage and all traces." src="../../images/stage6/mcp_tools_ai_gateway/two_directions.png" /></p>
+<h2>The Snowflake-managed MCP server</h2>
+<p>The server is an object in a schema. You write a specification that lists its tools. The names below are made up. The course does not create an agent, so you cannot run this as it is:</p>
+<pre><code class="language-sql">CREATE MCP SERVER LEARN_SNOWFLAKE.WORK.PAYMENTS_MCP
+  FROM SPECIFICATION
+  $$
+  tools:
+    - title: &quot;Payments agent&quot;
+      name: &quot;payments_agent&quot;
+      type: &quot;CORTEX_AGENT_RUN&quot;
+      identifier: &quot;LEARN_SNOWFLAKE.RAW.PAYMENTS_AGENT&quot;
+      description: &quot;Use this agent for questions about orders and payments.&quot;
+  $$;
+
+GRANT USAGE ON MCP SERVER LEARN_SNOWFLAKE.WORK.PAYMENTS_MCP TO ROLE mcp_access_role;
+</code></pre>
+<p>A tool has a <code>type</code>. The docs list these:</p>
+<table>
+<thead>
+<tr>
+<th>Type</th>
+<th>What the client can do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>CORTEX_AGENT_RUN</code></td>
+<td>Ask a Cortex Agent</td>
+</tr>
+<tr>
+<td><code>CORTEX_ANALYST_MESSAGE</code></td>
+<td>Ask Cortex Analyst, over semantic views</td>
+</tr>
+<tr>
+<td><code>CORTEX_SEARCH_SERVICE_QUERY</code></td>
+<td>Search a Cortex Search service</td>
+</tr>
+<tr>
+<td><code>SYSTEM_EXECUTE_SQL</code></td>
+<td>Run SQL</td>
+</tr>
+<tr>
+<td><code>CODING_AGENT</code></td>
+<td>Use a coding agent with no stored agent object</td>
+</tr>
+<tr>
+<td><code>GENERIC</code></td>
+<td>Call a UDF or a stored procedure</td>
+</tr>
+</tbody>
+</table>
+<p>Two rules to remember:</p>
+<ul>
+<li><strong>Access to the server is not access to its tools.</strong> The docs say &ldquo;Access to the MCP Server does not give access to the tools.&rdquo; You grant privileges on each tool as well.</li>
+<li><strong>Do not expose <code>SYSTEM_EXECUTE_SQL</code> next to an agent.</strong> A client could then skip the agent and its governance, and run SQL itself. For business data, the docs recommend exposing one Cortex Agent as the only tool.</li>
+</ul>
+<p>A client reaches the server at <code>https://&lt;account_url&gt;/api/v2/databases/{database}/schemas/{schema}/mcp-servers/{name}</code>. Use hyphens, not underscores, in the account host name, because MCP clients have trouble with underscores. Snowflake OAuth is the default sign-in. For a script that cannot use OAuth, the docs describe a programmatic access token sent as a bearer token. Give a token the least privileged role that works, the same habit as in Stage 0.</p>
+<h2>The MCP &amp; tools page</h2>
+<p>In Snowsight, select <strong>AI</strong>, then <strong>MCP &amp; tools</strong>. The docs and the release note call this part of the AI Gateway &ldquo;Tools&rdquo; and give the path as AI Gateway, then MCP &amp; Tools. An administrator uses it to:</p>
+<ul>
+<li>Enable servers from a catalog of third-party MCP servers. The release note names Atlassian, GitHub, Google Workspace, Salesforce, Slack and Snowflake.</li>
+<li>Add a custom server by its URL.</li>
+<li>Limit which tools each server exposes.</li>
+</ul>
+<p>Users then connect to an enabled server and sign in to the third-party service once. That one authorization works across the places that use Tools. The docs name CoCo Desktop, the CoCo CLI, Claude and Cursor as clients. Using Tools in CoCo in Snowsight and in Cortex Agents, which includes Snowflake CoWork, is in public preview. The docs say the rest of Tools is generally available.</p>
+<p>Who can administer it: the release note said only <code>ACCOUNTADMIN</code>. The Tools docs now say a role with the <code>SNOWFLAKE$OPS.MCP$ADMIN</code> database role can do it, and you can grant that role to a role other than <code>ACCOUNTADMIN</code>.</p>
+<p>Compare this with Stage 5. There you wrote <code>mcp_agent.py</code> and chose the servers it started. Here an administrator chooses, once, for everyone. The risk is the same one the docs warn about: a third-party server can be wrong or hostile, so check each server and every tool before you enable it.</p>
+<h2>AI Gateway</h2>
+<p>The <strong>AI Gateway</strong> is where Snowflake governs how AI clients reach Cortex models. The docs say it gives platform teams one place to manage model access, attribute spend and review AI activity. In Snowsight, select <strong>Horizon Catalog</strong>, then <strong>AI Gateway</strong>. Every account has one gateway, named <code>SNOWFLAKE</code>, created for you. Read-only commands show it:</p>
+<pre><code class="language-sql">SHOW AI GATEWAYS;
+DESCRIBE AI GATEWAY SNOWFLAKE;
+</code></pre>
+<p><code>SHOW AI GATEWAYS</code> also lists the endpoint. Use that endpoint instead of building the URL yourself, because private connectivity uses a different host.</p>
+<table>
+<thead>
+<tr>
+<th>Concern</th>
+<th>What the gateway does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Access</strong></td>
+<td><code>USAGE</code> lets a role send inference requests. It is granted to <code>PUBLIC</code> by default. <code>USAGE</code> does not give access to models: a user still needs the model privileges</td>
+</tr>
+<tr>
+<td><strong>Review</strong></td>
+<td><code>MONITOR</code> lets a role query usage data and read every user&rsquo;s traces. Without it, a role sees only its own traces</td>
+</tr>
+<tr>
+<td><strong>Spend</strong></td>
+<td>Cost management attributes spend to teams and users. You can add budgets and per-user quotas. Inference is billed in AI Credits per token, at each model&rsquo;s rate</td>
+</tr>
+<tr>
+<td><strong>Traces</strong></td>
+<td>Each request records models called, timing, token counts and errors. Prompt and response text is saved only if payload capture is on in the specification</td>
+</tr>
+</tbody>
+</table>
+<p>An administrator changes access with ordinary grants:</p>
+<pre><code class="language-sql">GRANT USAGE ON AI GATEWAY SNOWFLAKE TO ROLE my_role;
+GRANT MONITOR ON AI GATEWAY SNOWFLAKE TO ROLE cost_admin;
+REVOKE USAGE ON AI GATEWAY SNOWFLAKE FROM ROLE my_role;
+</code></pre>
+<p>These are read-along. A person who reviews cost does not need to send requests, so <code>MONITOR</code> can go to a finance role that has no <code>USAGE</code>. Trace analytics, the charts of usage, errors, tool calls and sessions, is in preview.</p>
+<h2>Where this fits</h2>
+<p>With a hand-built agent, you decide what to log. With Cortex AI in Snowflake, the account owner gets one view across clients: who used which model, how much it cost and what the traces say. That is the same governance idea as the roles and policies in the Snowflake CoWork lesson.</p>
+<h2>Access and cost</h2>
+<ul>
+<li>Each tool you expose has its own privileges. The grants on the server and the gateway are only part of the access.</li>
+<li>Gateway inference is billed per token, in AI Credits.</li>
+<li>On a trial account, AI features stay off until you add a credit card. The docs for the gateway do not list other trial limits.</li>
+</ul>
+<p>This course does not grade these features. If you try them, use a role with the smallest access that works, and read the docs below first.</p>
+<h2>Docs</h2>
+<ul>
+<li><a href="https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-agents-mcp">Snowflake-managed MCP server</a></li>
+<li><a href="https://docs.snowflake.com/en/release-notes/2026/other/2026-10-19-cortex-ai-gateway-tools">Tools for Cortex AI Gateway (release note, Oct 19, 2026)</a></li>
+<li><a href="https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-ai-gateway/tools">Tools in Cortex AI Gateway</a></li>
+<li><a href="https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-ai-gateway">Cortex AI Gateway</a></li>
+<li><a href="https://docs.snowflake.com/en/user-guide/admin-trial-account">Trial accounts</a></li>
+</ul>
+</body>
+</html>

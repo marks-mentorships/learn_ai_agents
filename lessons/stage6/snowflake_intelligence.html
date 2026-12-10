@@ -2,7 +2,7 @@
 <html>
 <head>
 <meta charset="utf-8">
-<title>Snowflake Intelligence</title>
+<title>Snowflake CoWork (formerly Snowflake Intelligence)</title>
 <style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
 h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
 pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
@@ -11,17 +11,17 @@ blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
 table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
 </head>
 <body>
-<h1>Snowflake Intelligence</h1>
+<h1>Snowflake CoWork (formerly Snowflake Intelligence)</h1>
 <blockquote>
-<p><strong>Before you start.</strong> This lesson is read-along. There is no exercise and no check. On a trial account, Snowflake&rsquo;s AI features stay off until you add a credit card, and Snowflake Intelligence is one of them. Adding a card does not end the trial. Read the Cortex Agents lesson first.</p>
+<p><strong>Before you start.</strong> This lesson is read-along. There is no exercise and no check. On a trial account, Snowflake&rsquo;s AI features stay off until you add a credit card, and Snowflake CoWork is one of them. Adding a card does not end the trial. Read the Cortex Agents lesson first.</p>
 </blockquote>
-<p>A Cortex Agent is an object with a REST API. That is enough for a program, but not for a person who wants to type a question. <strong>Snowflake Intelligence</strong> is the chat front end. A person opens it, picks an agent and asks questions in plain English. Behind the page, the agent is the same Cortex Agent you read about in the last lesson.</p>
+<p>A Cortex Agent is an object with a REST API. That is enough for a program, but not for a person who wants to type a question. <strong>Snowflake CoWork</strong> is the chat front end. It used to be called Snowflake Intelligence. A person opens it, picks an agent and asks questions in plain English. Behind the page, the agent is the same Cortex Agent you read about in the last lesson.</p>
 <h2>The name</h2>
-<p>Snowflake&rsquo;s docs now call this product <strong>Snowflake CoWork</strong>. The SQL did not change. The object, the privileges and the default name still say <code>SNOWFLAKE_INTELLIGENCE</code>. You will see both names in the docs and in blog posts. This lesson uses the old name, and so do the SQL statements.</p>
+<p>Snowflake renamed Snowflake Intelligence to <strong>Snowflake CoWork</strong>. The SQL did not change. The object, the privileges and the default name still say <code>SNOWFLAKE_INTELLIGENCE</code>. You will see both names in the docs and in blog posts. This lesson says CoWork in the text and keeps <code>SNOWFLAKE_INTELLIGENCE</code> in the SQL. In the Snowsight AI menu, the entry is called <strong>Snowflake CoWork</strong>.</p>
 <h2>What you see</h2>
 <p>Users sign in at <code>https://ai.snowflake.com</code>, choose an agent and chat. The agent plans, calls its tools and answers, in the same loop as before. There is no code to write. The page is the &ldquo;host&rdquo; that your <code>mcp_agent.py</code> played in Stage 5.</p>
 <h2>Which agents appear</h2>
-<p>An administrator decides. The docs describe a Snowflake Intelligence object, named <code>SNOWFLAKE_INTELLIGENCE_OBJECT_DEFAULT</code>. Without one, users see every agent they can access. Once the object exists, &ldquo;the agent must be added to that object to be visible&rdquo;:</p>
+<p>An administrator decides. The docs describe a CoWork object, named <code>SNOWFLAKE_INTELLIGENCE_OBJECT_DEFAULT</code>. Without one, users see every agent they can access. Once the object exists, &ldquo;the agent must be added to that object to be visible&rdquo;:</p>
 <pre><code class="language-sql">CREATE SNOWFLAKE INTELLIGENCE SNOWFLAKE_INTELLIGENCE_OBJECT_DEFAULT;
 
 ALTER SNOWFLAKE INTELLIGENCE SNOWFLAKE_INTELLIGENCE_OBJECT_DEFAULT
@@ -59,16 +59,16 @@ ALTER SNOWFLAKE INTELLIGENCE SNOWFLAKE_INTELLIGENCE_OBJECT_DEFAULT
 </tr>
 </tbody>
 </table>
-<p>The tool privileges matter most. Snowflake Intelligence runs as the person who asks. The docs say it &ldquo;automatically inherits and respects all existing Snowflake data governance controls&rdquo;, such as row access policies and column-level security. Two people who ask the same agent the same question can get different answers if their roles see different rows.</p>
+<p>The tool privileges matter most. CoWork runs as the person who asks. The docs say it &ldquo;automatically inherits and respects all existing Snowflake data governance controls&rdquo;, such as row access policies and column-level security. Two people who ask the same agent the same question can get different answers if their roles see different rows.</p>
 <p>Compare this with your hand-built agent. There, you made the safety yourself: <code>LEARN_READER</code>, secondary roles <code>NONE</code> and <code>check_sql</code>. Here, the roles and policies you already set up do that job.</p>
 <p><img alt="A person opens ai.snowflake.com, chooses PAYMENTS_AGENT from the list and asks a question in plain English. The list comes from the object SNOWFLAKE_INTELLIGENCE_OBJECT_DEFAULT, where an agent shows only after ADD AGENT. The question goes to the same Cortex Agent, whose tools (semantic view, search service, tables) run as the person who asks, so their roles and row access policies apply and two people with the same question can see different rows." src="../../images/stage6/snowflake_intelligence/chat_front_end.png" /></p>
-<h2>Hand-built or Snowflake Intelligence</h2>
+<h2>Hand-built or CoWork</h2>
 <table>
 <thead>
 <tr>
 <th></th>
 <th>Your agent</th>
-<th>Snowflake Intelligence</th>
+<th>Snowflake CoWork</th>
 </tr>
 </thead>
 <tbody>
@@ -95,19 +95,36 @@ ALTER SNOWFLAKE INTELLIGENCE SNOWFLAKE_INTELLIGENCE_OBJECT_DEFAULT
 </tbody>
 </table>
 <p>The advice from Stage 0 still holds. An agent that chats well can still be wrong. Reconcile its numbers with a query you trust.</p>
+<h2>Automations</h2>
+<p>CoWork can run a question on a schedule and email you the answer. <strong>Automations</strong> is a top-level item in the Snowsight menu, and you can also ask CoWork to set one up in a chat. Each run asks your original question again on current data, then sends a summary, key metrics and a link to the full report. You can schedule hourly, daily, weekly or monthly, never more often than once an hour.</p>
+<p>Runs use your role and warehouse, so row access policies and masking policies still apply. Delivery needs a verified email address. Automations use the <code>EXECUTE AGENT TASK</code> privilege, which is granted to <code>PUBLIC</code> by default, and each run is billed as a normal task. An administrator who wants them off for everyone revokes that privilege from <code>PUBLIC</code>. The Stage 0 lesson on CoCo shows the statement.</p>
+<h2>Admin settings</h2>
+<p>An administrator changes how CoWork looks and who can reach it. In Snowsight, the <strong>AI</strong> menu has a <strong>CoWork Admin</strong> entry, labelled preview. The docs describe the settings under <strong>Agents</strong> (the <strong>Agent Studio</strong> page in the AI menu), then <strong>Open settings</strong>, in the CoWork section. They let you set:</p>
+<ul>
+<li>The display name that users see.</li>
+<li>A welcome message for when they first open it.</li>
+<li>A color theme, including a custom primary color.</li>
+<li>A full-length logo, a compact logo and a browser tab icon.</li>
+</ul>
+<p>Select <strong>Save</strong>. The first time you change a setting, Snowsight creates the <code>SNOWFLAKE_INTELLIGENCE_OBJECT_DEFAULT</code> object for you, if it does not exist. Only one such object can exist per account.</p>
+<p>Other controls are SQL. To restrict a user to CoWork, set the allowed interfaces on that user. To limit who can use agents, revoke <code>CORTEX_USER</code> from <code>PUBLIC</code> and grant <code>CORTEX_AGENT_USER</code> to chosen roles:</p>
+<pre><code class="language-sql">ALTER USER &lt;user_name&gt; SET ALLOWED_INTERFACES = (SNOWFLAKE_INTELLIGENCE);
+</code></pre>
+<p>The docs also cover private connectivity and redirecting sign-in to your identity provider. The CoWork docs do not use the name CoWork Admin yet, so this lesson sticks to the settings above.</p>
 <h2>Access and cost</h2>
 <ul>
 <li>It uses the same Cortex access as agents: the <code>SNOWFLAKE.CORTEX_USER</code> or <code>SNOWFLAKE.CORTEX_AGENT_USER</code> database role. <code>CORTEX_USER</code> is granted to <code>PUBLIC</code> by default.</li>
 <li>Usage is billed to your Snowflake account as Cortex consumption.</li>
 <li>On a trial account, AI features, which include this one, stay off until you add a credit card. The card does not end the trial. Serverless AI features use free credits.</li>
 </ul>
-<p>This course does not grade Snowflake Intelligence. If you want to try it, add a card, build a semantic view over <code>LEARN_SNOWFLAKE.RAW</code> and follow the docs below. Your hand-built agent from Stages 3 to 5 stays the better way to see every step.</p>
+<p>This course does not grade CoWork. If you want to try it, add a card, build a semantic view over <code>LEARN_SNOWFLAKE.RAW</code> and follow the docs below. Your hand-built agent from Stages 3 to 5 stays the better way to see every step.</p>
 <h2>Docs</h2>
 <ul>
 <li><a href="https://docs.snowflake.com/en/user-guide/snowflake-cortex/snowflake-intelligence">Overview of Snowflake CoWork</a></li>
 <li><a href="https://docs.snowflake.com/en/user-guide/snowflake-cortex/snowflake-cowork/deploy-agents">User access and settings for agents</a></li>
 <li><a href="https://docs.snowflake.com/en/user-guide/snowflake-cortex/snowflake-cowork/getting-started">Getting started with Snowflake CoWork</a></li>
 <li><a href="https://docs.snowflake.com/en/user-guide/admin-trial-account">Trial accounts</a></li>
+<li><a href="https://docs.snowflake.com/en/user-guide/snowflake-cortex/snowflake-cowork/automations">Snowflake CoWork automations</a></li>
 </ul>
 </body>
 </html>

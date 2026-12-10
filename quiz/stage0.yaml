@@ -69,3 +69,45 @@ questions:
     explanation: |
       On a self-service trial, AI features are off until an admin adds a credit card. Adding a card does not end the trial. The CoCo CLI does not work on a standard trial at all.
     related_item: cortex_code
+
+  - id: stage0_06
+    difficulty: medium
+    type: multiple_choice
+    prompt: "You schedule a CoCo automation to run every day at 9am. Which role does each run use?"
+    options:
+      a: "The role that was active in Snowsight when you created the automation"
+      b: "ACCOUNTADMIN, because automations are an account-level feature"
+      c: "A role that the automation creates for itself the first time it runs"
+      d: "Your default role and default secondary roles, as the user who created it"
+    answer: d
+    explanation: |
+      An automation is an `AGENT TASK` owned by your user. Each run uses your default role and default secondary roles, not the role you had active when you created it. Run prompts that only read, because approval prompts are off.
+    related_item: cortex_code
+
+  - id: stage0_07
+    difficulty: medium
+    type: multiple_choice
+    prompt: "The Skills and plugins page in Snowsight lists both skills and plugins. What can CoCo in Snowsight use?"
+    options:
+      a: "Skills only. You cannot install or use a plugin in the Snowsight chat"
+      b: "Plugins only, because skills run only in the CoCo CLI"
+      c: "Both, as long as you have an active warehouse in your session"
+      d: "Neither. You must use the CLI to run any skill or plugin"
+    answer: a
+    explanation: |
+      The catalog lists both, but CoCo in Snowsight supports skills only. You run a skill by typing `/` in the message box, and it needs an active warehouse.
+    related_item: cortex_code
+
+  - id: stage0_08
+    difficulty: hard
+    type: multiple_choice
+    prompt: "An administrator wants CoCo to process requests only in the account's home region. Where do they set that?"
+    options:
+      a: "Per user, in the Skills and plugins page"
+      b: "In each user's connections.toml file"
+      c: "As cross-region inference in CoCo Admin, which sets CORTEX_ENABLED_CROSS_REGION"
+      d: "By revoking the CORTEX_USER database role from PUBLIC"
+    answer: c
+    explanation: |
+      CoCo Admin (preview) has a cross-region inference setting. The account parameter is `CORTEX_ENABLED_CROSS_REGION`, and `DISABLED` keeps inference in the account's home region. The database roles control who can use Cortex, not where it runs.
+    related_item: cortex_code

@@ -61,6 +61,19 @@ The `tool_resources` key matches each tool by its `name`. To add document search
 
 Two points from the docs. A successful `CREATE AGENT` "doesn't guarantee valid tool specifications", so test the agent before you rely on it. And you need the `CREATE AGENT` privilege on the schema.
 
+## Agent Studio in Snowsight
+
+You do not have to write the YAML by hand. Snowsight has a page for building agents. In the **AI** menu it shows as **Agent Studio**. The docs call the same page **Agents**. Select **Create agent**, then:
+
+- Add tools, such as Cortex Analyst, Cortex Search, custom tools or web search.
+- Write the orchestration and response instructions.
+- Test the agent in the playground. You type a question and refine the tools and instructions until it answers as you want.
+- Open the **Configuration** tab to edit an agent later, and the **Observability** pane to see its threads.
+
+The page and `CREATE AGENT` build the same object. The docs list three ways to build an agent: Snowsight, SQL and the REST API. To change an existing agent in SQL, use `ALTER AGENT ... MODIFY LIVE VERSION SET SPECIFICATION`. The new specification "completely replaces the existing one", so send the whole YAML, not only the part you changed.
+
+Roles and privileges work the same on every route. A user who opens Agent Studio still needs the access described in "Access and cost" below.
+
 ## The agent run REST API
 
 You call an agent over HTTP. For an agent object, the docs give this endpoint:
@@ -138,5 +151,6 @@ Neither side is better in general. Use the hand-built agent when you need a cust
 
 - [Cortex Agents](https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-agents)
 - [CREATE AGENT](https://docs.snowflake.com/en/sql-reference/sql/create-agent)
+- [Create and manage agents](https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-agents-manage)
 - [Cortex Agents Run API](https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-agents-run)
 - [Trial accounts](https://docs.snowflake.com/en/user-guide/admin-trial-account)

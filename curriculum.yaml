@@ -399,9 +399,15 @@ stages:
         quiz: quiz/stage6.yaml
 
       - id: snowflake_intelligence
-        title: "Snowflake Intelligence"
+        title: "Snowflake CoWork (formerly Snowflake Intelligence)"
         type: lesson
         file: lessons/stage6/snowflake_intelligence.html
+        quiz: quiz/stage6.yaml
+
+      - id: mcp_tools_ai_gateway
+        title: "MCP & tools and AI Gateway"
+        type: lesson
+        file: lessons/stage6/mcp_tools_ai_gateway.html
         quiz: quiz/stage6.yaml
 
   - id: stage_7_evals

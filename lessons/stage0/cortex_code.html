@@ -51,6 +51,53 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 cortex
 </code></pre>
 <p>The first run asks you to pick a connection. Then you type requests in plain English, such as &ldquo;find tables with PII tags&rdquo;. In plan mode it asks you to confirm each action.</p>
+<h2>Automations</h2>
+<p>An <strong>automation</strong> turns a prompt into a run that repeats on a schedule. Each run happens in a Snowflake-managed sandbox, even when your browser or terminal is closed. Each run leaves a thread you can open to read the messages, tool calls and final answer.</p>
+<p>In Snowsight, select <strong>Automations</strong> in the left menu. Select <strong>Create automation</strong>, start from a template or from scratch, then give it a title, an instruction, a model, a frequency, a time and a time zone. Automations you make in the CLI, in Snowsight or in CoCo Desktop are the same objects, so you can manage them from any of them.</p>
+<p>Behind the page, each automation is an <code>AGENT TASK</code> object in your personal database, in the <code>USER$.PUBLIC</code> schema. It needs no warehouse. A run uses your default role, not the role you had active when you created it.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Schedule</td>
+<td>Fixed times only, and no more often than once an hour. There are no event triggers.</td>
+</tr>
+<tr>
+<td>Privilege</td>
+<td><code>EXECUTE AGENT TASK</code> on the account, through a role. It is granted to <code>PUBLIC</code> by default.</td>
+</tr>
+<tr>
+<td>Approvals</td>
+<td>Interactive approval prompts are off, so a run can use its tools without asking you.</td>
+</tr>
+<tr>
+<td>History</td>
+<td>Threads and run history are kept for two months.</td>
+</tr>
+<tr>
+<td>Cost</td>
+<td>Normal task billing, plus CoCo tokens for each run.</td>
+</tr>
+</tbody>
+</table>
+<p>Because nobody approves each step, give an automation a prompt that only reads, and a default role that cannot write.</p>
+<p>Snowflake CoWork has automations too. They send a scheduled report by email: each run asks your question again on current data. Both kinds use the same <code>EXECUTE AGENT TASK</code> privilege.</p>
+<p>An administrator can switch automations off for most users:</p>
+<pre><code class="language-sql">REVOKE EXECUTE AGENT TASK ON ACCOUNT FROM ROLE PUBLIC;
+GRANT EXECUTE AGENT TASK ON ACCOUNT TO ROLE automation_user;
+</code></pre>
+<p>This is read-along. The course does not run it. The first line stops everyone but the roles you name in the second from creating or running automations.</p>
+<p><img alt="A CoCo automation: a prompt with a schedule of daily at 9am becomes an AGENT TASK in USER$.PUBLIC. Each run happens in a Snowflake sandbox as your default role and leaves a thread. Next to it, the Skills and plugins page in Snowsight lists skills, which CoCo in Snowsight runs, and plugins, which it does not." src="../../images/stage0/cortex_code/automations_skills.png" /></p>
+<h2>Skills and plugins</h2>
+<p>A <strong>skill</strong> is a packaged set of instructions that gives CoCo a specialized ability. In Snowsight you run a skill by typing <code>/</code> in the message box. Snowflake ships built-in skills, and you can add your own. A skill needs an active warehouse, because it runs queries on it.</p>
+<p>In Snowsight, <strong>AI</strong> then <strong>Skills and plugins</strong> is the catalog. Someone with the right privileges can browse the skills, change who has access, change the owner or delete one. You can share a skill with a link. Pasting the link into the message box installs it. Sharing is rolling out in stages, so it may not be on in your account yet.</p>
+<p>The catalog lists <strong>skills and plugins</strong>, but CoCo in Snowsight runs skills only. You cannot install or use a plugin in the Snowsight chat.</p>
+<p>A skill is like the rules file from the context lesson, with a name you can call. Read a shared skill before you install it, as you would read any script someone sent you.</p>
 <h2>Same habits as any agent</h2>
 <ul>
 <li><strong>Rules file.</strong> CoCo reads an <code>AGENTS.md</code> file at the root of a workspace or project, like the one in the context lesson.</li>
@@ -63,9 +110,52 @@ cortex
 <li>A role needs the <code>SNOWFLAKE.CORTEX_USER</code> or <code>SNOWFLAKE.CORTEX_AGENT_USER</code> database role. <code>CORTEX_USER</code> is granted to <code>PUBLIC</code> by default.</li>
 <li>Until a pending Snowflake change reaches your account, CoCo in Snowsight also needs <code>SNOWFLAKE.COPILOT_USER</code>. It is granted to <code>PUBLIC</code> by default too.</li>
 <li>On a trial account, AI features stay off until you add a credit card. Adding a card does not end the trial.</li>
-<li>The CLI does not work on a standard trial account. It needs a paid account or the separate CoCo trial.</li>
+<li>CoCo in Snowsight is not available in the Azure East US (Virginia) region, even with cross-region inference on.</li>
+<li>The CLI does not work on a standard trial account. See &ldquo;The CLI needs its own trial&rdquo; below.</li>
 <li>CoCo is billed by tokens. Queries it runs on a warehouse are billed as normal compute.</li>
 </ul>
+<h2>Admin settings (CoCo Admin)</h2>
+<p>An account administrator turns CoCo on from <strong>AI</strong>, then <strong>CoCo Admin</strong>. The page is in preview. Only <code>ACCOUNTADMIN</code> can see it, with one exception: a role that has <code>CREATE AGENT</code> on the <code>CORTEX_CODE.CONFIG</code> schema can manage profiles. Before CoCo is on, the page shows an <strong>Enable CoCo</strong> button. It walks through three settings:</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>What it decides</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Cross-region inference</td>
+<td>Where Cortex may process requests. The account parameter is <code>CORTEX_ENABLED_CROSS_REGION</code>. <code>DISABLED</code> keeps requests in the account&rsquo;s home region. The dialog does not offer it: set <code>DISABLED</code> with <code>ALTER ACCOUNT</code>.</td>
+</tr>
+<tr>
+<td>User and role access</td>
+<td>Who gets the <code>CORTEX_AGENT_USER</code> database role (CoCo and Cortex Agents only) or the <code>CORTEX_USER</code> database role (all Cortex AI features).</td>
+</tr>
+<tr>
+<td>Model access</td>
+<td>All models, or only the ones you pick.</td>
+</tr>
+</tbody>
+</table>
+<p>After CoCo is on, the page has three tabs: Overview (status and usage), Access (the three settings above) and Profiles (a default model, skills and instructions for a team).</p>
+<p>Credit limits are separate. Each CoCo surface has its own daily limit per user, over a rolling 24 hours. A limit of <code>0</code> blocks the surface, and <code>-1</code> means no limit:</p>
+<pre><code class="language-sql">ALTER ACCOUNT SET CORTEX_CODE_SNOWSIGHT_DAILY_EST_CREDIT_LIMIT_PER_USER = 20;
+ALTER USER jsmith SET CORTEX_CODE_CLI_DAILY_EST_CREDIT_LIMIT_PER_USER = 10;
+</code></pre>
+<p>Again, read-along. A setting on one user overrides the account setting for that user.</p>
+<h2>The CLI needs its own trial</h2>
+<p>The docs say the CoCo CLI &ldquo;is not available on standard Snowflake trial accounts&rdquo;, such as one you create at trial.snowflake.com. To use it you need a paid account, or the separate CoCo CLI trial, which you sign up for on its own. Adding a card to a standard trial does not change that.</p>
 <p>This course does not grade CoCo. Try it on your own once your account has a card. From Stage 1 on, you build a smaller agent yourself, so you can see every step it takes.</p>
+<h2>Docs</h2>
+<ul>
+<li><a href="https://docs.snowflake.com/en/user-guide/cortex-code/cortex-code-automations">CoCo automations</a></li>
+<li><a href="https://docs.snowflake.com/en/user-guide/snowflake-cortex/snowflake-cowork/automations">Snowflake CoWork automations</a></li>
+<li><a href="https://docs.snowflake.com/en/user-guide/cortex-code/cortex-code-snowsight/skills-and-plugins">Skills and plugins in CoCo on Snowsight</a></li>
+<li><a href="https://docs.snowflake.com/en/user-guide/cortex-code/cortex-code-admin">Enable and manage CoCo for your account</a></li>
+<li><a href="https://docs.snowflake.com/en/user-guide/cortex-code/credit-usage-limit">Daily credit usage limits for CoCo</a></li>
+<li><a href="https://docs.snowflake.com/en/user-guide/cortex-code/cortex-code-cli">CoCo CLI</a></li>
+<li><a href="https://docs.snowflake.com/en/user-guide/admin-trial-account">Trial accounts</a></li>
+</ul>
 </body>
 </html>
