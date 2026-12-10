@@ -60,7 +60,7 @@ Runs use your role and warehouse, so row access policies and masking policies st
 
 ## Admin settings
 
-An administrator changes how CoWork looks and who can reach it. In Snowsight, the **AI** menu has a **CoWork Admin** entry, labelled preview. The docs describe the settings under **Agents**, then **Open settings**, in the CoWork section. They let you set:
+An administrator changes how CoWork looks and who can reach it. In Snowsight, the **AI** menu has a **CoWork Admin** entry, labelled preview. The docs describe the settings under **Agents** (the **Agent Studio** page in the AI menu), then **Open settings**, in the CoWork section. They let you set:
 
 - The display name that users see.
 - A welcome message for when they first open it.

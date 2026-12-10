@@ -89,13 +89,13 @@ questions:
     type: multiple_choice
     prompt: "Claude, running on someone's laptop, must query your Snowflake data through MCP. What do you create?"
     options:
-      a: "A server on the AI Gateway MCP & Tools page, which connects outward to third-party tools"
+      a: "A server on the MCP & tools page, which connects outward to third-party tools"
       b: "A Snowflake-managed MCP server with CREATE MCP SERVER, which clients call into"
       c: "A second Cortex Agent for each person, because MCP clients cannot call a server"
       d: "A new AI Gateway, because every MCP client needs its own gateway"
     answer: b
     explanation: |
-      The Snowflake-managed MCP server exposes your data to outside AI clients. The MCP & Tools page works the other way: it lets CoCo and agents reach third-party servers. An account has one AI Gateway, named `SNOWFLAKE`.
+      The Snowflake-managed MCP server exposes your data to outside AI clients. The MCP & tools page works the other way: it lets CoCo and agents reach third-party servers. An account has one AI Gateway, named `SNOWFLAKE`.
     related_item: mcp_tools_ai_gateway
 
   - id: stage6_08

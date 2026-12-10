@@ -86,7 +86,7 @@ A skill is like the rules file from the context lesson, with a name you can call
 - Until a pending Snowflake change reaches your account, CoCo in Snowsight also needs `SNOWFLAKE.COPILOT_USER`. It is granted to `PUBLIC` by default too.
 - On a trial account, AI features stay off until you add a credit card. Adding a card does not end the trial.
 - CoCo in Snowsight is not available in the Azure East US (Virginia) region, even with cross-region inference on.
-- The CLI does not work on a standard trial account. See the next section.
+- The CLI does not work on a standard trial account. See "The CLI needs its own trial" below.
 - CoCo is billed by tokens. Queries it runs on a warehouse are billed as normal compute.
 
 ## Admin settings (CoCo Admin)

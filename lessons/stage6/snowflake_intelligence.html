@@ -99,7 +99,7 @@ ALTER SNOWFLAKE INTELLIGENCE SNOWFLAKE_INTELLIGENCE_OBJECT_DEFAULT
 <p>CoWork can run a question on a schedule and email you the answer. <strong>Automations</strong> is a top-level item in the Snowsight menu, and you can also ask CoWork to set one up in a chat. Each run asks your original question again on current data, then sends a summary, key metrics and a link to the full report. You can schedule hourly, daily, weekly or monthly, never more often than once an hour.</p>
 <p>Runs use your role and warehouse, so row access policies and masking policies still apply. Delivery needs a verified email address. Automations use the <code>EXECUTE AGENT TASK</code> privilege, which is granted to <code>PUBLIC</code> by default, and each run is billed as a normal task. An administrator who wants them off for everyone revokes that privilege from <code>PUBLIC</code>. The Stage 0 lesson on CoCo shows the statement.</p>
 <h2>Admin settings</h2>
-<p>An administrator changes how CoWork looks and who can reach it. In Snowsight, the <strong>AI</strong> menu has a <strong>CoWork Admin</strong> entry, labelled preview. The docs describe the settings under <strong>Agents</strong>, then <strong>Open settings</strong>, in the CoWork section. They let you set:</p>
+<p>An administrator changes how CoWork looks and who can reach it. In Snowsight, the <strong>AI</strong> menu has a <strong>CoWork Admin</strong> entry, labelled preview. The docs describe the settings under <strong>Agents</strong> (the <strong>Agent Studio</strong> page in the AI menu), then <strong>Open settings</strong>, in the CoWork section. They let you set:</p>
 <ul>
 <li>The display name that users see.</li>
 <li>A welcome message for when they first open it.</li>

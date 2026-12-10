@@ -15,7 +15,7 @@ In Stage 0 you learned that MCP lets an agent call tools on a server. Snowflake 
 
 The docs say it plainly: to put the data in your account in front of an AI client, use the Snowflake-managed MCP server. The MCP & tools page connects your clients outward.
 
-![Two arrows through Snowflake. On the left, an outside client such as Claude or Cursor calls a Snowflake-managed MCP server, created with CREATE MCP SERVER, which exposes a Cortex Agent over LEARN_SNOWFLAKE tables; the role needs GRANT USAGE ON MCP SERVER and privileges on each tool. On the right, CoCo and Cortex Agents go out through the AI Gateway MCP and tools page to third-party servers such as GitHub and Slack. The AI Gateway named SNOWFLAKE sits underneath: USAGE lets a role send requests, MONITOR lets it read usage and all traces.](../../images/stage6/mcp_tools_ai_gateway/two_directions.png)
+![Two arrows through Snowflake. On the left, an outside client such as Claude or Cursor calls a Snowflake-managed MCP server, created with CREATE MCP SERVER, which exposes a Cortex Agent over LEARN_SNOWFLAKE tables; the role needs GRANT USAGE ON MCP SERVER and privileges on each tool. On the right, CoCo and Cortex Agents go out through the MCP & tools page to third-party servers such as GitHub and Slack. The AI Gateway named SNOWFLAKE sits underneath: USAGE lets a role send requests, MONITOR lets it read usage and all traces.](../../images/stage6/mcp_tools_ai_gateway/two_directions.png)
 
 ## The Snowflake-managed MCP server
 
