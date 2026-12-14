@@ -103,10 +103,10 @@ questions:
     type: multiple_choice
     prompt: "A role has USAGE on your MCP server, which exposes a Cortex Agent tool. The role has no privileges on the agent. What can it do?"
     options:
-      a: "Call the agent, because USAGE on the server includes its tools"
-      b: "Call the agent, because MCP calls skip the usual privilege checks"
-      c: "Run SQL on any table, because the server connects as ACCOUNTADMIN"
-      d: "Reach the server, but not use the agent tool until it also has privileges on the tool"
+      a: "Call the agent, because USAGE on the server includes every tool listed in its specification"
+      b: "Call the agent, because a call over MCP skips the usual privilege checks"
+      c: "Run SQL on any table, because the server connects to Snowflake as ACCOUNTADMIN for every client"
+      d: "Reach the server but not call the agent tool, because it also needs privileges on the tool"
     answer: d
     explanation: |
       The docs say "Access to the MCP Server does not give access to the tools." Grant privileges on each tool too. Do not expose `SYSTEM_EXECUTE_SQL` next to an agent, because a client could skip the agent and its governance.
@@ -117,10 +117,10 @@ questions:
     type: multiple_choice
     prompt: "A finance role must review AI spend and read every user's traces, but not send requests through the gateway. What grant fits?"
     options:
-      a: "GRANT USAGE ON AI GATEWAY SNOWFLAKE, because USAGE covers reading traces"
+      a: "GRANT USAGE ON AI GATEWAY SNOWFLAKE, because USAGE covers requests and every user's traces"
       b: "GRANT MONITOR ON AI GATEWAY SNOWFLAKE, because MONITOR reads usage data and all traces"
-      c: "GRANT CORTEX_USER, because that database role lets a role read all traces"
-      d: "No grant, because every role sees every user's traces by default"
+      c: "GRANT CORTEX_USER, because that database role lets a role read every user's gateway traces"
+      d: "No grant, because every role can read every user's traces in the gateway by default"
     answer: b
     explanation: |
       `USAGE` lets a role send inference requests, and it does not grant model access. `MONITOR` lets a role query usage data and read every user's traces. Without `MONITOR`, a role sees only its own traces.

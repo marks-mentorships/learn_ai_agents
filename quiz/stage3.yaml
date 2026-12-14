@@ -19,10 +19,10 @@ questions:
     type: multiple_choice
     prompt: "Why append reply.content unchanged as the assistant message, instead of only its tool_use blocks?"
     options:
-      a: "It makes the next call cheaper"
-      b: "The reply can hold thinking blocks, and the API needs them back, complete and unmodified, next to the tool_use blocks"
-      c: "The SDK refuses lists of tool_use blocks"
-      d: "Text blocks are where the tool input lives"
+      a: "It makes the next call cheaper, because the API skips the blocks it has already seen"
+      b: "It keeps the thinking blocks, which must go back unmodified with tool_use blocks"
+      c: "It keeps the usage counts, which the next call needs to track the token cost"
+      d: "It keeps the text blocks, which hold the tool input that the next call needs"
     answer: b
     explanation: |
       When a model thinks before calling a tool, the thinking blocks must go back with the tool results so Claude can carry on the same reasoning. Sending `reply.content` as it is keeps them.
@@ -33,10 +33,10 @@ questions:
     type: multiple_choice
     prompt: "A reply comes back with stop_reason max_tokens and ends in a tool_use block. What should the loop do?"
     options:
-      a: "Run the tool and continue"
-      b: "Drop the tool_use block and call Claude again with the same messages"
-      c: "Stop with stop max_tokens and run nothing: the tool input may be cut off"
-      d: "Raise an exception"
+      a: "Run the tool and continue, because the tool_use block is already complete"
+      b: "Drop the tool_use block and call Claude again, so it can finish the reply"
+      c: "Return stop max_tokens and run nothing, because the input may be cut off"
+      d: "Raise an exception, because max_tokens means the call to Claude failed"
     answer: c
     explanation: |
       Only `tool_use` means the tool calls are complete. A reply cut off by `max_tokens` can hold a half-written input, so the loop stops and says why. Raising `max_tokens` is the usual fix.
@@ -47,10 +47,10 @@ questions:
     type: multiple_choice
     prompt: "run_sql raises because the table does not exist. What does tool_errors send back to Claude?"
     options:
-      a: "Nothing: the loop stops and the error is shown to the user"
-      b: "A text message saying the tool failed"
-      c: "The same tool_use block again"
-      d: "A tool_result block with the same tool_use_id, the error type and message as content, and is_error true"
+      a: "Nothing, because the loop stops there and shows the full traceback to the user"
+      b: "A plain text block in the next user message that says the tool failed, with no details"
+      c: "A copy of the same tool_use block, so Claude can see which call failed and then retry it"
+      d: "A tool_result with the same tool_use_id, the error type and message, and is_error true"
     answer: d
     explanation: |
       Every `tool_use` needs a `tool_result`, even when the tool failed. With `is_error` set and a message such as `ProgrammingError: ... does not exist`, Claude can read what went wrong and try another table.
@@ -61,10 +61,10 @@ questions:
     type: multiple_choice
     prompt: "Why does the loop have max_turns at all?"
     options:
-      a: "So a model that keeps asking for tools, or keeps retrying a failing one, cannot run up calls and cost without end"
-      b: "The API allows at most 8 calls per conversation"
-      c: "Thinking only works for 8 turns"
-      d: "Snowflake closes the connection after 8 queries"
+      a: "So a model that keeps calling tools, even failing ones, cannot run up cost forever"
+      b: "So the loop stays under the API's hard limit of 8 calls in a single conversation"
+      c: "So the tool_use ids stay unique, since the API starts to reuse them after 8 turns"
+      d: "So Snowflake does not close your connection, which it does after 8 queries in a row"
     answer: a
     explanation: |
       Each turn is a paid call that resends the whole conversation. A turn limit caps the cost of a loop that never reaches `end_turn`, and `stop: max_turns` tells the caller the answer may be unfinished.

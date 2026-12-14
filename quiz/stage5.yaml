@@ -5,10 +5,10 @@ questions:
     type: multiple_choice
     prompt: "Claude Code starts your mcp_server.py and lists its tools. In MCP terms, which part is Claude Code?"
     options:
-      a: "The server"
+      a: "The server: the program that offers run_sql and describe_table"
       b: "The host: the AI application, which creates one client per server it connects to"
-      c: "The transport"
-      d: "A resource that the server reads when it starts up, before any client has connected to it over stdio"
+      c: "The transport: the channel that carries the JSON-RPC messages between the two processes"
+      d: "A resource: a data source, such as a file, that a server offers for the host to read"
     answer: b
     explanation: |
       The host is the application that holds the model. It creates one MCP client per server, and each client keeps one connection. Your `mcp_server.py` is the server; stdio is the transport between them.
@@ -19,9 +19,9 @@ questions:
     type: multiple_choice
     prompt: "Your run_sql tool raises ValueError(\"Query blocked: first word DELETE is not allowed\"). What does the client get?"
     options:
-      a: "The session is closed and the client raises ValueError"
-      b: "A result with is_error False and the message as text"
-      c: "A JSON-RPC error with code -32602"
+      a: "The session closes, and the client raises the same ValueError with its full message and the server's traceback"
+      b: "A result with is_error False whose text is the full message, so Claude reads it as normal data"
+      c: "A JSON-RPC error with code -32602 and the full message, which the client raises as an exception"
       d: "A result with is_error True whose text is only Error executing tool run_sql, so Claude cannot see why"
     answer: d
     explanation: |
@@ -34,9 +34,9 @@ questions:
     prompt: "Why does call_tool pass env=dict(os.environ) to StdioServerParameters?"
     options:
       a: "Without it the server starts with only a few safe defaults such as HOME and PATH, so it would not see SNOWFLAKE_CONNECTION"
-      b: "stdio_client refuses to start a process without an env argument"
-      c: "It makes the server process run faster"
-      d: "It sends your environment to Claude so the model can read SNOWFLAKE_CONNECTION and the other variables before it chooses a tool"
+      b: "Without it stdio_client raises an error and will not start the process, because env is a required argument there"
+      c: "Without it the server reads your shell's variables again on every tool call, which makes each call slower to answer"
+      d: "It sends your environment to Claude, so the model can read SNOWFLAKE_CONNECTION and the other variables before it picks a tool"
     answer: a
     explanation: |
       `stdio_client` merges your `env` over a short default list (`HOME`, `LOGNAME`, `PATH`, `SHELL`, `TERM`, `USER` on macOS and Linux). A full copy is fine for a server you wrote; for someone else's server, pass only what it needs.
@@ -47,10 +47,10 @@ questions:
     type: multiple_choice
     prompt: "Claude Code and Cursor can both ask before they run a tool. Why does your MCP server still run check_sql itself?"
     options:
-      a: "MCP requires every server to validate SQL before the protocol will accept a tools/call request"
-      b: "The host sends the SQL to the server encrypted, so only the server can read it"
-      c: "The server is the only code that runs on every call from every host; a host's prompt is its own choice and can be switched off"
-      d: "check_sql makes the queries cheaper"
+      a: "MCP requires every server to validate SQL itself, so a host will not send a tools/call request to any server that has not declared that check"
+      b: "The host sends the SQL to the server encrypted, so the server is the only place where the statement can be read and checked"
+      c: "The server is the only code that runs on every call from every host, while a host's prompt is its own choice and can be switched off"
+      d: "check_sql rewrites each query to scan fewer rows, so it saves warehouse credits that a prompt in the host could never save"
     answer: c
     explanation: |
       You do not control the host. Anything that must always hold, the guard and the read-only role, belongs in the server and in Snowflake. The same goes for Snowflake's own server: `read_only: true` and the caller's role, not the client, decide what runs.
@@ -61,10 +61,10 @@ questions:
     type: multiple_choice
     prompt: "In mcp_agent, why open one MCP session around the whole loop instead of one per tool call?"
     options:
-      a: "The Messages API rejects tool results that came from a second session"
+      a: "The Messages API rejects a tool_result from a second session, so the next call to Claude fails"
       b: "Each session starts a new server process, which opens a new Snowflake connection and runs prepare again"
-      c: "A session can only call one tool"
-      d: "MCP sessions expire after one second"
+      c: "Each session sends the whole conversation to the server, so a new one per call would lose the earlier turns"
+      d: "Anthropic bills the MCP handshake as input tokens, so one session per run keeps the cost of each call down"
     answer: b
     explanation: |
       Over stdio, a session is a server process. One session per run means one process, one Snowflake connection and one set of session settings for every turn.

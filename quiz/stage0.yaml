@@ -5,10 +5,10 @@ questions:
     type: multiple_choice
     prompt: "What makes an agent different from a plain chat model?"
     options:
-      a: "It uses a bigger model"
-      b: "It runs in a loop: it calls tools, reads the results and decides the next step"
-      c: "It never makes mistakes"
-      d: "It only works inside an IDE"
+      a: "It uses a bigger model, so it can hold more of the conversation at once"
+      b: "It calls tools in a loop, reads each result and picks the next step"
+      c: "It checks its own work after each step, so its answers are always correct"
+      d: "It only works inside an IDE such as Cursor or Claude Code"
     answer: b
     explanation: |
       A chat model answers one message. An agent is a model in a loop. It calls tools such as reading a file or running a query, looks at the result, and picks the next step until the task is done.
@@ -47,10 +47,10 @@ questions:
     type: multiple_choice
     prompt: "An agent says its new fct_orders model is correct. Which check best catches fan-out from a bad join?"
     options:
-      a: "Ask the agent if it is sure"
+      a: "Ask the agent if it is sure the join is right"
       b: "Compare count(*) with count(distinct order_id)"
-      c: "Check that the SQL file is formatted"
-      d: "Run the model twice"
+      c: "Check that the SQL file is formatted and readable"
+      d: "Run the model twice and check both runs succeed"
     answer: b
     explanation: |
       If a join fans out, `count(*)` is larger than the number of distinct order ids. Trust checks like this, not the agent's message.
@@ -61,10 +61,10 @@ questions:
     type: multiple_choice
     prompt: "Your course account is a Snowflake trial with no credit card. What happens if you try Cortex Code (CoCo) in Snowsight?"
     options:
-      a: "It works, because CoCo is free on trials"
-      b: "It is off. AI features on a trial stay off until you add a card"
-      c: "It ends your trial and starts billing"
-      d: "It works only for ACCOUNTADMIN"
+      a: "It works, because CoCo is free to use on every trial account"
+      b: "It stays off until an admin adds a credit card to the account"
+      c: "It ends your trial and starts billing the account for CoCo tokens"
+      d: "It works, but only for a user with the ACCOUNTADMIN role"
     answer: b
     explanation: |
       On a self-service trial, AI features are off until an admin adds a credit card. Adding a card does not end the trial. The CoCo CLI does not work on a standard trial at all.
@@ -89,10 +89,10 @@ questions:
     type: multiple_choice
     prompt: "The Skills and plugins page in Snowsight lists both skills and plugins. What can CoCo in Snowsight use?"
     options:
-      a: "Skills only. You cannot install or use a plugin in the Snowsight chat"
+      a: "Skills only, because the Snowsight chat cannot use plugins"
       b: "Plugins only, because skills run only in the CoCo CLI"
       c: "Both, as long as you have an active warehouse in your session"
-      d: "Neither. You must use the CLI to run any skill or plugin"
+      d: "Neither, because skills and plugins run only in the CoCo CLI"
     answer: a
     explanation: |
       The catalog lists both, but CoCo in Snowsight supports skills only. You run a skill by typing `/` in the message box, and it needs an active warehouse.
@@ -103,11 +103,11 @@ questions:
     type: multiple_choice
     prompt: "An administrator wants CoCo to process requests only in the account's home region. Where do they set that?"
     options:
-      a: "Per user, in the Skills and plugins page"
-      b: "In each user's connections.toml file"
-      c: "As cross-region inference in CoCo Admin, which sets CORTEX_ENABLED_CROSS_REGION"
-      d: "By revoking the CORTEX_USER database role from PUBLIC"
+      a: "As a per-user region in the Skills and plugins page, which each chat then follows"
+      b: "As a setting in each user's connections.toml file, which the CoCo CLI reads"
+      c: "As CORTEX_ENABLED_CROSS_REGION = DISABLED, set on the account with ALTER ACCOUNT"
+      d: "As a revoke of the CORTEX_USER database role from PUBLIC, which holds it by default"
     answer: c
     explanation: |
-      CoCo Admin (preview) has a cross-region inference setting. The account parameter is `CORTEX_ENABLED_CROSS_REGION`, and `DISABLED` keeps inference in the account's home region. The database roles control who can use Cortex, not where it runs.
+      The account parameter `CORTEX_ENABLED_CROSS_REGION` decides where Cortex may process requests, and `DISABLED` keeps them in the account's home region. The cross-region inference setting in CoCo Admin (preview) does not offer `DISABLED`, so you set it with `ALTER ACCOUNT`. The database roles control who can use Cortex, not where it runs.
     related_item: cortex_code

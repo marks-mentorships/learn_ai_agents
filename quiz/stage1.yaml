@@ -5,10 +5,10 @@ questions:
     type: multiple_choice
     prompt: "A reply comes back with stop_reason set to max_tokens. What happened?"
     options:
-      a: "Claude finished its answer"
-      b: "Claude wants to call a tool"
+      a: "The reply was finished and fit under the max_tokens cap"
+      b: "The reply stopped so Claude could call a tool"
       c: "The reply hit the max_tokens cap and was cut off"
-      d: "The API key ran out of credit"
+      d: "The reply stopped because the API key ran out of credit"
     answer: c
     explanation: |
       `max_tokens` is a cap on the length of the reply. When the reply reaches it, Claude stops mid-answer and `stop_reason` is `max_tokens`. A finished answer has `end_turn`.
@@ -33,10 +33,10 @@ questions:
     type: multiple_choice
     prompt: "Your system prompt says to reply with SQL only, but one reply still comes back inside ```sql fences. What is the best fix?"
     options:
-      a: "Raise max_tokens"
+      a: "Raise max_tokens so the reply has room to drop the fences"
       b: "Keep the rule in the prompt and also strip fences in code"
-      c: "Remove the system prompt"
-      d: "Ask the question twice"
+      c: "Remove the system prompt and ask for plain SQL in the message"
+      d: "Ask the question again until a reply comes back without fences"
     answer: b
     explanation: |
       A prompt makes the right reply likely, not certain. Keep the rule and clean the reply in code, as `strip_fences` does, so a slip does not break the next step.
@@ -47,10 +47,10 @@ questions:
     type: multiple_choice
     prompt: "Which call setting makes Claude always reply with a record_question tool call?"
     options:
-      a: 'tool_choice={"type": "auto"}'
+      a: 'tool_choice={"type": "auto"} with record_question in tools'
       b: 'tool_choice={"type": "tool", "name": "record_question"}'
-      c: "A system prompt that says please use the tool"
-      d: "Listing record_question in tools is enough"
+      c: 'system="Reply only by calling the record_question tool."'
+      d: "tools=[RECORD_QUESTION] on its own, with no tool_choice"
     answer: b
     explanation: |
       With only `tools`, Claude decides whether to call a tool and may answer in text. Naming the tool in `tool_choice` forces the call, so the reply always has a `tool_use` block.
@@ -61,9 +61,9 @@ questions:
     type: multiple_choice
     prompt: "A forced record_question call comes back. How do you get the fields as a dict?"
     options:
-      a: "json.loads(reply.content[0].text)"
-      b: "Find the block with type tool_use and read its input"
-      c: "Read reply.stop_reason"
+      a: "Parse the first block's text with json.loads into a dict"
+      b: "Find the block whose type is tool_use and read its input"
+      c: "Read the text block that Claude writes after the tool call"
       d: "Run the record_question tool and read what it returns"
     answer: b
     explanation: |
