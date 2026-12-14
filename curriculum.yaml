@@ -1,7 +1,7 @@
 # curriculum.yaml: AI agents course.
 #
 # Stage 0 is lessons only: working with coding agents. From Stage 1 on, the learner
-# builds an agent with the Anthropic Python SDK. Exercises are Python files checked
+# builds an agent with the Anthropic Python SDK. Stage 6 (Cortex Agents) is lessons only too. Exercises are Python files checked
 # by `verifier: agent`: a fixed pytest file with a fake client, then live calls.
 
 stages:
