@@ -8,7 +8,7 @@ questions:
       a: "A check_sql call for each query, because a schema in the prompt limits the SQL to the tables listed"
       b: "The Snowflake connection, because the agent can answer from the prompt and does not need to query"
       c: "Calls to describe_table, because Claude can write its first query with the right table and column names"
-      d: "Input tokens, because text in the system prompt is not billed as input"
+      d: "Input tokens on every call, because text in the system prompt is not billed as input the way messages are"
     answer: c
     explanation: |
       Without the map, the agent spends its first turns on `SHOW TABLES` and `describe_table`, and every later call resends those results. With one line per table in the system prompt, it can write the first query directly. The prompt does not restrict anything: `check_sql` still runs on every statement, the data still comes from Snowflake, and the system prompt is billed as input like any other text.

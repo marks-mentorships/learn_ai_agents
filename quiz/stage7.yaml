@@ -5,9 +5,9 @@ questions:
     type: multiple_choice
     prompt: "You change the system prompt and ask your agent one question once. It answers correctly. Why is that not enough to ship the change?"
     options:
-      a: "Claude gives the same answer every time, so one run proves nothing new"
+      a: "Claude answers the same question the same way every time, so you need other questions to learn anything new"
       b: "A run can differ from the next, and other questions may now fail, so you need many cases and a pass rate"
-      c: "Snowflake caches the first answer, so a second run would not test the new prompt at all"
+      c: "Snowflake caches the agent's first answer, so every later run returns it without testing the new prompt"
       d: "A system prompt only takes effect after about 10 calls to the API, so your first run still used the old prompt"
     answer: b
     explanation: |
@@ -22,7 +22,7 @@ questions:
       a: "The case format only accepts a sql key, so a typed answer is rejected when the list loads"
       b: "Running the query lets the agent reuse the result, so each case finishes faster"
       c: "Claude cannot read a number that was typed into a case, only one that came from SQL"
-      d: "The answer comes from the data, so it stays right when rows change"
+      d: "The expected value comes from the data, so it stays right when rows are added or changed"
     answer: d
     explanation: |
       A hand-written number goes stale the day a row is added, and a wrong one makes a correct agent look broken. SQL you trust is the ground truth, and it runs through `check_sql` like the agent's own queries. The agent never sees the expected value.
@@ -34,9 +34,9 @@ questions:
     prompt: "The expected value is 871.0 and the agent answers \"The credit card total is $871.\" Which grader passes it, and why?"
     options:
       a: "A numeric grader that finds the numbers in the answer and compares them with a tolerance"
-      b: "An exact match of the whole answer text against 871.0"
-      c: "A case-insensitive text search for the string 871.0 in the answer"
-      d: "Only a person can say, because the answer holds a dollar sign and a full stop as well as the number"
+      b: "An exact match of the whole answer text against 871.0, after both are lower-cased and trimmed"
+      c: "A case-insensitive text search for the string 871.0 anywhere in the answer"
+      d: "Only a person can say, because the answer holds a dollar sign and a full stop around the number"
     answer: a
     explanation: |
       Exact match fails on any wording around the number, and searching for the text `871.0` does not find it in `$871.`, or in `871`. A grader that finds `871` in the sentence and checks it is within 1% or 0.01 of 871.0 passes every correct wording and still fails a wrong number.
@@ -50,7 +50,7 @@ questions:
       a: "Stop and raise the error, so it cannot be missed and no money is spent on the other cases"
       b: "Skip case 2 and report total 2, so the pass rate only counts cases that ran"
       c: "Record case 2 as failed with the error as its reason, run case 3, and count 3 cases"
-      d: "Run case 2 again until it passes"
+      d: "Run case 2 again until it passes, so a flaky network does not lower the pass rate"
     answer: c
     explanation: |
       One bad call should not throw away the other results, and a case that did not run is not a pass. Counting it as a failure with `error: {type}: {message}` as the reason keeps the pass rate honest. Retrying until it passes would hide the flakiness the evals are there to measure.

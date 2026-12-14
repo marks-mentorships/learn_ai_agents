@@ -12,7 +12,7 @@ Stage 4 needs `LEARN_READER`, granted to `LEARN_ROLE`. Stages 2 and 3 need only 
 
 Stage 5 builds on Stage 4. Its MCP server ships with the Stage 4 guard `check_sql` and the session settings from `prepare` ready-made: `USE ROLE LEARN_READER`, `USE SECONDARY ROLES NONE`, `USE WAREHOUSE LEARN_WH`, the 30-second timeout and a query tag, now `learn-mcp`. Finish Stage 4 first. The Snowflake objects are the same as Stage 4's.
 
-Stages 7 and 8 also build on Stage 4: their scaffolds ship the guard `check_sql` and the session `prepare` ready-made, and the Stage 8 capstone joins the pieces from Stages 1 to 7 in one agent. Stage 8 builds on Stage 4, so finish Stage 4 first. Both stages ask questions about `LEARN_SNOWFLAKE.RAW` only, with the Snowflake objects from Stage 4. Stage 6 is lessons only: it needs nothing, and the course never connects to Cortex Agents or Snowflake CoWork for you. On a trial account those features stay off until you add a credit card, which does not end the trial, so you can read the lessons without one.
+Stages 7 and 8 also build on Stage 4: their scaffolds ship the guard `check_sql` and the session `prepare` ready-made, and the Stage 8 capstone joins the pieces from Stages 1 to 7 in one agent. Finish Stage 4 first. Both stages ask questions about `LEARN_SNOWFLAKE.RAW` only, with the Snowflake objects from Stage 4. Stage 6 is lessons only: it needs nothing, and the course never connects to Cortex Agents or Snowflake CoWork for you. On a trial account those features stay off until you add a credit card, which does not end the trial, so you can read the lessons without one.
 
 You should already be comfortable with:
 

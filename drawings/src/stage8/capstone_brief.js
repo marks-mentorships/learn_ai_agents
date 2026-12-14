@@ -1,4 +1,4 @@
-// size: 2000x1250
+// size: 2000x1300
 // out: images/stage8/capstone_brief/join_case.png
 // Reader gets: the join case is the one whose answer no single-table count gives: COUNT(*) after the join counts payments (39) and only COUNT(DISTINCT O.ID) counts the 37 orders, while the single-table counts are 55 and 51.
 text('How many completed orders were paid by credit card?',1000,80,46);
