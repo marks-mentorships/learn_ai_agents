@@ -2,20 +2,20 @@
 // out: images/stage8/capstone_brief/analyst_agent.png
 // Reader gets: answer() runs prepare and builds the system prompt once, with schema_context and the cents sentence, then loops: each run_sql goes through check_sql as LEARN_READER and is listed in sql, and the token budget ends the run before that reply's tools run.
 text('answer(client, conn, question)',60,75,44,'start');
-rect(40,110,640,330);
+rect(40,110,640,300);
 text('once, before the loop',360,165,36,'middle',GREY);
 text('1. prepare(conn)',70,230,42,'start');
 lines(['as LEARN_READER, roles NONE','LEARN_WH, 30-second timeout',"query tag 'learn-agent'"],70,290,34,46);
-arrow([[360,442],[368,455],[360,468]],{strokeWidth:2.6});
-rect(40,470,640,420);
-highlight(55,605,610,215);                         // the map and the unit the agent starts with
-text('2. system prompt',70,535,42,'start');
-lines(['SYSTEM rules','schema_context(conn):','  RAW_ORDERS: ID NUMBER, ...','  RAW_PAYMENTS: ...','every amount column is in cents'],70,590,34,50);
-text('built once, same on every call',360,860,34,'middle',GREY);
+arrow([[360,414],[370,450],[360,486]],{strokeWidth:3});
+rect(40,490,640,420);
+highlight(55,625,610,215);                         // the map and the unit the agent starts with
+text('2. system prompt',70,555,42,'start');
+lines(['SYSTEM rules','schema_context(conn):','  RAW_ORDERS: ID NUMBER, ...','  RAW_PAYMENTS: ...','every amount column is in cents'],70,610,34,50);
+text('built once, same on every call',360,880,34,'middle',GREY);
 
 rect(780,110,1180,1040);
 text('the loop: up to max_turns = 8 calls',1370,170,42);
-arrow([[684,700],[740,520],[828,310]],{strokeWidth:3});
+arrow([[684,720],[740,530],[828,310]],{strokeWidth:3});
 ell(1090,300,520,110);
 text('messages.create',1090,313,40);
 text('system, tools, max_tokens=1024',1090,385,34,'middle',GREY);
