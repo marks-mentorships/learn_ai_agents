@@ -13,7 +13,7 @@ from rich.markdown import Markdown
 from rich.panel import Panel
 
 from cli.curriculum import CURRICULUM, CurriculumItem, get_index, get_item, get_stage_items, is_last_in_stage, reset_exercise
-from cli.state import is_done, is_verified, load_state, mark_done, mark_verified, save_state, unmark_verified
+from cli.state import is_done, is_skipped, is_verified, load_state, mark_done, mark_skipped, mark_verified, save_state, unmark_verified
 
 # ---------------------------------------------------------------------------
 # Verifier registry — keys match the `verifier:` field in curriculum.yaml.
@@ -30,6 +30,8 @@ VERIFIER_REGISTRY: dict[str, type] = {
 
 # Course branding — override via env vars if needed.
 COURSE_NAME = os.environ.get("COURSE_NAME", "ai-agents-learn")
+# Shown when a learner skips an exercise: what later items need from it.
+SKIP_NOTE = "Stages 5, 7 and 8 build on Stage 4. If you skip part of Stage 4, they may not work."
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -81,16 +83,20 @@ def show_item(item: CurriculumItem, state: dict) -> None:
         title=f"{COURSE_NAME}  ·  {item.stage_title}",
         border_style="bright_blue",
     ))
-    console.print(f"Progress: [{bar}]  {done_count}/{total}")
+    skipped = len(state.get("skipped", []))
+    skipped_note = f"  [dim]({skipped} skipped)[/]" if skipped else ""
+    console.print(f"Progress: [{bar}]  {done_count}/{total}{skipped_note}")
 
 
-def show_prompt(item: CurriculumItem) -> None:
+def show_prompt(item: CurriculumItem, state: dict) -> None:
     console.print("\n[dim]Press [bold]l[/] to read the lesson before starting.[/]")
     parts = ["[bold]l[/]:lesson"]
     if item.has_verifier:
         parts.append("[bold]h[/]:hint")
         parts.append("[bold]v[/]:verify")
     parts.append("[bold]n[/]:next")
+    if item.has_verifier and not is_verified(state, item.id) and not is_skipped(state, item.id):
+        parts.append("[bold]s[/]:skip")
     parts.append("[bold]p[/]:previous")
     parts.append("[bold]c[/]:curriculum")
     if item.type == "exercise":
@@ -190,7 +196,9 @@ def action_list(state: dict) -> None:
         if item.stage_id != current_stage:
             current_stage = item.stage_id
             console.print(f"  [bold]{item.stage_title}[/]")
-        if is_done(state, item.id):
+        if is_skipped(state, item.id):
+            status = "[yellow]Skip[/]"
+        elif is_done(state, item.id):
             status = "[green]Done[/]"
         elif item.id == state["current"]:
             status = "[yellow]>>  [/]"
@@ -214,11 +222,33 @@ def action_previous(item: CurriculumItem, state: dict) -> CurriculumItem:
     return prev_item
 
 
-def action_next(item: CurriculumItem, state: dict) -> CurriculumItem | None:
-    if item.has_verifier and not is_verified(state, item.id):
+def confirm_skip(item: CurriculumItem, state: dict) -> bool:
+    if not item.has_verifier or is_verified(state, item.id) or is_skipped(state, item.id):
+        console.print("\n[dim]Nothing to skip here. Press [bold]n[/] to advance.[/]")
+        return False
+    note = f"\n[dim]{SKIP_NOTE}[/]" if SKIP_NOTE else ""
+    console.print(
+        f"\n[yellow]Skip this exercise without checking it?[/] "
+        f"It shows as Skip in [bold]{COURSE_NAME} list[/] until you pass it.{note}\n"
+        "[dim](y/N)[/] ",
+        end="",
+    )
+    try:
+        ok = input().strip().lower() == "y"
+    except (KeyboardInterrupt, EOFError):
+        ok = False
+    if not ok:
+        console.print("[dim]Cancelled.[/]")
+    return ok
+
+
+def action_next(item: CurriculumItem, state: dict, skip: bool = False) -> CurriculumItem | None:
+    if skip:
+        mark_skipped(state, item.id)
+    elif item.has_verifier and not is_verified(state, item.id) and not is_skipped(state, item.id):
         console.print(
             "\n[yellow]Warning: Finish the current exercise first.[/] "
-            "Press [bold]v[/] to verify.\n"
+            "Press [bold]v[/] to verify, or [bold]s[/] to skip it.\n"
         )
         return item
 
@@ -303,7 +333,7 @@ def interactive_session() -> None:
         show_item(item, state)
 
     while item:
-        show_prompt(item)
+        show_prompt(item, load_state())
         try:
             cmd = input().strip().lower()
         except (KeyboardInterrupt, EOFError):
@@ -326,9 +356,11 @@ def interactive_session() -> None:
                 console.print("\n[dim]No hints for this item.[/]")
             else:
                 action_hint(item)
-        elif cmd == "n":
+        elif cmd in ("n", "s"):
             state = load_state()
-            result = action_next(item, state)
+            if cmd == "s" and not confirm_skip(item, state):
+                continue
+            result = action_next(item, state, skip=cmd == "s")
             if result is None:
                 state = load_state()
                 result = show_completion_screen(state)

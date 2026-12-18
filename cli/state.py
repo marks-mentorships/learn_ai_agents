@@ -27,16 +27,19 @@ def load_state() -> dict:
 
     done = []
     verified = []
+    skipped = []
     for entry in content[1:]:
         if entry.startswith("verified:"):
             verified.append(entry[len("verified:"):])
+        elif entry.startswith("skipped:"):
+            skipped.append(entry[len("skipped:"):])
         else:
             done.append(entry)
 
     if not current or current == "COMPLETED":
-        return {"current": "", "done": done, "verified": verified}
+        return {"current": "", "done": done, "verified": verified, "skipped": skipped}
 
-    return {"current": current, "done": done, "verified": verified}
+    return {"current": current, "done": done, "verified": verified, "skipped": skipped}
 
 
 def save_state(state: dict) -> None:
@@ -44,6 +47,7 @@ def save_state(state: dict) -> None:
     lines = ["DON'T EDIT THIS FILE!\n", state["current"] or "COMPLETED"]
     lines.extend(state.get("done", []))
     lines.extend(f"verified:{v}" for v in state.get("verified", []))
+    lines.extend(f"skipped:{v}" for v in state.get("skipped", []))
     STATE_FILE.write_text("\n".join(lines) + "\n")
 
 
@@ -60,6 +64,8 @@ def is_done(state: dict, item_id: str) -> bool:
 def mark_verified(state: dict, item_id: str) -> dict:
     if item_id not in state.get("verified", []):
         state.setdefault("verified", []).append(item_id)
+    # A pass replaces an earlier skip.
+    state["skipped"] = [s for s in state.get("skipped", []) if s != item_id]
     return state
 
 
@@ -70,3 +76,13 @@ def is_verified(state: dict, item_id: str) -> bool:
 def unmark_verified(state: dict, item_id: str) -> dict:
     state["verified"] = [v for v in state.get("verified", []) if v != item_id]
     return state
+
+
+def mark_skipped(state: dict, item_id: str) -> dict:
+    if item_id not in state.get("skipped", []):
+        state.setdefault("skipped", []).append(item_id)
+    return state
+
+
+def is_skipped(state: dict, item_id: str) -> bool:
+    return item_id in state.get("skipped", [])

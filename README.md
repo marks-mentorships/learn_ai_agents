@@ -130,6 +130,7 @@ Inside the session, you use single-key commands.
 | `h` | Show hints |
 | `v` | Verify your solution |
 | `n` | Go to the next item (the exercise must pass first) |
+| `s` | Skip this exercise if you already know it. `list` marks it skipped until it passes |
 | `p` | Go back to the previous item |
 | `c` | Open the full curriculum in your browser |
 | `x` | Restore the exercise file to its starting scaffold |
