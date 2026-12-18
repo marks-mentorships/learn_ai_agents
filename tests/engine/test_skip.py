@@ -19,6 +19,8 @@ def test_skip_exercise(tmp_path, monkeypatch):
     assert saved["current"] == after.id
     assert st.is_done(saved, ex.id) and st.is_skipped(saved, ex.id)
 
+    assert main.action_next(ex, saved) is after  # back on a skipped exercise, n moves on
+
     st.mark_verified(saved, ex.id)  # passing it later clears the skip
     st.save_state(saved)
     assert not st.is_skipped(st.load_state(), ex.id)

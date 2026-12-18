@@ -95,7 +95,7 @@ def show_prompt(item: CurriculumItem, state: dict) -> None:
         parts.append("[bold]h[/]:hint")
         parts.append("[bold]v[/]:verify")
     parts.append("[bold]n[/]:next")
-    if item.has_verifier and not is_verified(state, item.id):
+    if item.has_verifier and not is_verified(state, item.id) and not is_skipped(state, item.id):
         parts.append("[bold]s[/]:skip")
     parts.append("[bold]p[/]:previous")
     parts.append("[bold]c[/]:curriculum")
@@ -223,7 +223,7 @@ def action_previous(item: CurriculumItem, state: dict) -> CurriculumItem:
 
 
 def confirm_skip(item: CurriculumItem, state: dict) -> bool:
-    if not item.has_verifier or is_verified(state, item.id):
+    if not item.has_verifier or is_verified(state, item.id) or is_skipped(state, item.id):
         console.print("\n[dim]Nothing to skip here. Press [bold]n[/] to advance.[/]")
         return False
     note = f"\n[dim]{SKIP_NOTE}[/]" if SKIP_NOTE else ""
@@ -245,7 +245,7 @@ def confirm_skip(item: CurriculumItem, state: dict) -> bool:
 def action_next(item: CurriculumItem, state: dict, skip: bool = False) -> CurriculumItem | None:
     if skip:
         mark_skipped(state, item.id)
-    elif item.has_verifier and not is_verified(state, item.id):
+    elif item.has_verifier and not is_verified(state, item.id) and not is_skipped(state, item.id):
         console.print(
             "\n[yellow]Warning: Finish the current exercise first.[/] "
             "Press [bold]v[/] to verify, or [bold]s[/] to skip it.\n"
