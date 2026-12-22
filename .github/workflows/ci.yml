@@ -1,0 +1,18 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  course:
+    uses: marks-mentorships/.github/.github/workflows/course-ci.yml@main
+    with:
+      python-version: '3.11'
+      # tests/stage*/ are the learner's checks and fail until an exercise is solved, so only these two run.
+      # test-path takes a single path; the other one goes in through pytest-args.
+      pytest-args: '-q tests/engine'
+      test-path: tests/test_engine_smoke.py

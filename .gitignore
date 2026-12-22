@@ -1,6 +1,8 @@
 .venv/
 __pycache__/
 progress.txt
+curriculum.html
+certificate.html
 *.egg-info/
 .env
 !.env.example

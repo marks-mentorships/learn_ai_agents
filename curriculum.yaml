@@ -4,6 +4,10 @@
 # builds an agent with the Anthropic Python SDK. Stage 6 (Cortex Agents) is lessons only too. Exercises are Python files checked
 # by `verifier: agent`: a fixed pytest file with a fake client, then live calls.
 
+requires:  # checked by `ai-agents-learn doctor`; the API key lives in .env, so it is not listed here
+  python: "3.11"
+  uv: true
+
 stages:
   - id: stage_0_orientation
     title: "Stage 0 — Working with agents"
