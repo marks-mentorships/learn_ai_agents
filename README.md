@@ -4,7 +4,7 @@ An interactive, rustlings-style CLI for working with AI agents on data. You read
 
 ## Before you start
 
-Previous course: [Learn Snowflake](https://github.com/marks-mentorships/learn_snowflake).
+Previous course: [Learn Snowflake](https://github.com/marks-mentorships/learn_snowflake). Next course: [Learn Capstone](https://github.com/marks-mentorships/learn_capstone).
 
 This course queries Snowflake, so you need a Snowflake account with a connection named `learn`, the tables `RAW_CUSTOMERS`, `RAW_ORDERS` and `RAW_PAYMENTS` in `LEARN_SNOWFLAKE.RAW`, the warehouse `LEARN_WH` and the read-only role `LEARN_READER`. If you did the Snowflake course you already have these objects. Otherwise open a free trial and run `uv run ai-agents-learn setup` once from this folder: see [Setup](#setup).
 
@@ -51,7 +51,7 @@ code .
 uv sync
 ```
 
-This installs the Anthropic SDK, the official MCP Python SDK (`mcp>=2.0`, used in Stage 5) and the `ai-agents-learn` command.
+This installs the Anthropic SDK, the official MCP Python SDK (`mcp>=2.0`, used in Stage 5), the shared course engine [learn_engine](https://github.com/marks-mentorships/learn_engine) and the `ai-agents-learn` command. The engine comes straight from GitHub, so `git` must be installed. If you cloned the course before it used the engine, run `git pull` and `uv sync` again. Your progress is kept.
 
 **3. Add your API key.**
 
@@ -147,7 +147,10 @@ uv run ai-agents-learn curriculum      # open the full curriculum in your browse
 uv run ai-agents-learn quiz            # run the quiz for every stage
 uv run ai-agents-learn reset-progress  # reset progress only
 uv run ai-agents-learn setup           # create the Snowflake objects and data (run once)
-uv run ai-agents-learn reset           # reset progress and restore every exercise file
+uv run ai-agents-learn reset           # reset progress and restore every exercise file (asks first; --yes skips the question)
+uv run ai-agents-learn doctor          # check that your Python version and uv are ready for the course
+uv run ai-agents-learn certificate     # make a certificate once every exercise passes (--preview shows it early)
+uv run ai-agents-learn lint            # for authors: check the course files for mistakes
 ```
 
 ## How exercises work
@@ -156,7 +159,7 @@ Each item is a lesson or an exercise. Stages 0 and 6 are lessons only. For a les
 
 From Stage 1 on, each exercise is a Python file, such as `exercises/stage1/first_call.py`. Read the lesson, write the function the file asks for, and press `v`. The check runs in two parts:
 
-1. **A fixed check.** A pytest file runs your function with a fake client. It checks how you call the API: the model, `max_tokens`, the messages and how you read the reply. It never sees your key and costs nothing.
+1. **A fixed check.** A pytest file runs your function with a fake client, for at most 5 minutes. It checks how you call the API: the model, `max_tokens`, the messages and how you read the reply. It never sees your key and costs nothing.
 2. **One live call.** Only if every fixed test passes, the checker builds a real client from your `.env` key and calls your function once. It checks the shape of Claude's real reply, such as a non-empty answer or SQL that starts with `SELECT`.
 
 If the fixed check fails, no API call is made. Fix the failure and press `v` again. Press `n` once every check passes.
@@ -234,10 +237,14 @@ In Stage 8, `analyst_agent` and `analyst_eval` call Claude. One agent run is 3 c
 
 A failing fixed check costs nothing, because no call is made. If you change `AGENT_MODEL` to a larger model, each check costs more.
 
+## Next course
+
+[Learn Capstone](https://github.com/marks-mentorships/learn_capstone): build one data pipeline from source to dashboard.
+
 ## License
 
 The code is MIT licensed, see `LICENSE`. The lessons, hints, quizzes and drawings are CC BY 4.0, see `docs/CONTENT-LICENSE.md`.
 
 ## Credits
 
-Written by Mark Pham, https://github.com/MarkPhamm. The shared course engine, the CLI and verifiers, was co-written with Vu Trinh. This course moved here from the `learn-data` repository.
+Written by Mark Pham, https://github.com/MarkPhamm. The CLI comes from the shared course engine, [learn_engine](https://github.com/marks-mentorships/learn_engine), co-written with Vu Trinh. This course moved here from the `learn-data` repository.

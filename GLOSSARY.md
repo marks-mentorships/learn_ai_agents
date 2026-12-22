@@ -25,7 +25,7 @@ A page the learner reads in the browser. It explains one idea and is never grade
 _Avoid_: Article, tutorial
 
 **Exercise**:
-A file the learner edits until the checker passes it. The learner cannot move past an exercise until it passes.
+A file the learner edits until the checker passes it. The learner cannot move past an exercise until it passes or they skip it.
 _Avoid_: Task, assignment, lab
 
 **Original**:
