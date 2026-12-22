@@ -4,7 +4,7 @@ An interactive, rustlings-style CLI for working with AI agents on data. You read
 
 ## Before you start
 
-Previous course: [Learn Snowflake](https://github.com/marks-mentorships/learn_snowflake). Next course: [Learn Capstone](https://github.com/marks-mentorships/learn_capstone).
+Previous course: [Learn Snowflake](https://github.com/marks-mentorships/learn_snowflake). Next course: Learn Capstone (not published yet).
 
 This course queries Snowflake, so you need a Snowflake account with a connection named `learn`, the tables `RAW_CUSTOMERS`, `RAW_ORDERS` and `RAW_PAYMENTS` in `LEARN_SNOWFLAKE.RAW`, the warehouse `LEARN_WH` and the read-only role `LEARN_READER`. If you did the Snowflake course you already have these objects. Otherwise open a free trial and run `uv run ai-agents-learn setup` once from this folder: see [Setup](#setup).
 
@@ -239,7 +239,7 @@ A failing fixed check costs nothing, because no call is made. If you change `AGE
 
 ## Next course
 
-[Learn Capstone](https://github.com/marks-mentorships/learn_capstone): build one data pipeline from source to dashboard.
+Learn Capstone (not published yet): build one data pipeline from source to dashboard.
 
 ## License
 
