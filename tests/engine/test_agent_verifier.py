@@ -2,6 +2,7 @@
 or needs ANTHROPIC_API_KEY."""
 
 import os
+import subprocess
 import textwrap
 from types import SimpleNamespace
 
@@ -9,7 +10,7 @@ import pytest
 import yaml
 
 from conftest import FakeClient, text_response, tool_response
-from verifier import local
+from verifier import agent
 from verifier.agent import AgentVerifier
 
 SOLVED = '''
@@ -82,8 +83,7 @@ def make_course(tmp_path, monkeypatch, exercise=SOLVED, fixed_test=FIXED_TEST, l
         }]
     }
     (tmp_path / "curriculum.yaml").write_text(yaml.safe_dump(curriculum))
-    monkeypatch.setattr(local, "ROOT", tmp_path)
-    monkeypatch.setattr(local, "CURRICULUM_PATH", tmp_path / "curriculum.yaml")
+    monkeypatch.setattr(agent, "ROOT", tmp_path)
     monkeypatch.delenv("EXERCISE_MODULE", raising=False)
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     monkeypatch.delenv("AGENT_MODEL", raising=False)
@@ -299,6 +299,38 @@ def test_live_skipped_when_fixed_has_zero_tests(tmp_path, monkeypatch):
     assert not result.passed
     assert result.tests
     assert built == []
+
+
+def test_live_skipped_when_the_fixed_check_dies_after_a_pass(tmp_path, monkeypatch):
+    path = make_course(tmp_path, monkeypatch, fixed_test='''
+        import os
+
+
+        def test_ok():
+            assert True
+
+
+        def test_dies():
+            os._exit(3)
+    ''', live=[{"call": "exercises.stage1.demo:say", "expect": {"non_empty": True}}])
+    client = FakeClient([text_response("hello")])
+    result = AgentVerifier(client_factory=lambda: client).verify(path)
+    assert not result.passed
+    assert "exit code 3" in result.failed_tests[-1].message
+    assert client.calls == []
+
+
+def test_fixed_check_that_never_ends_is_reported(tmp_path, monkeypatch):
+    path = make_course(tmp_path, monkeypatch, live=[{"call": "exercises.stage1.demo:say", "expect": {"non_empty": True}}])
+
+    def too_slow(*args, **kwargs):
+        raise subprocess.TimeoutExpired("pytest", 300)
+
+    monkeypatch.setattr(agent, "run_pytest", too_slow)
+    client = FakeClient([text_response("hello")])
+    result = AgentVerifier(client_factory=lambda: client).verify(path)
+    assert "longer than 300 seconds" in result.failed_tests[0].message
+    assert client.calls == []
 
 
 def test_learner_exception_becomes_one_failed_result(tmp_path, monkeypatch):

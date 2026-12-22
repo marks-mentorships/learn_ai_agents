@@ -35,17 +35,16 @@ from __future__ import annotations
 import contextlib
 import importlib
 import os
+import subprocess
 import sys
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Callable
 
-import yaml
+from learn_engine import BaseVerifier, TestResult, VerifyResult, find_item_spec
+from learn_engine.verifiers.local import check_syntax, collection_error, parse_pytest_output, run_pytest, shorten
 
-from . import local
-from .base import BaseVerifier, TestResult, VerifyResult
-from .local import _collection_error, _short
-
+ROOT = Path(os.environ.get("COURSE_ROOT") or Path(__file__).parent.parent)
 DEFAULT_MODEL = "claude-haiku-5-5"
 LIVE_NAME = "live call"
 DEFAULT_SNOWFLAKE_CONNECTION = "learn"
@@ -64,25 +63,12 @@ def _default_model_env():
             os.environ.pop("AGENT_MODEL", None)
 
 
-def _find_agent_checks(exercise_path: str) -> dict | None:
-    exercise = Path(exercise_path).resolve()
-    with open(local.CURRICULUM_PATH) as f:
-        curriculum = yaml.safe_load(f)
-    for stage in curriculum.get("stages", []):
-        for item in stage.get("items", []):
-            if item.get("type") != "exercise" or not item.get("exercise"):
-                continue
-            if (local.ROOT / item["exercise"]).resolve() == exercise:
-                return item.get("agent_checks") or {}
-    return None
-
-
 def _describe_error(error: BaseException) -> str:
     message = f"{type(error).__name__}: {error}"
     key = os.environ.get("ANTHROPIC_API_KEY")
     if key:
         message = message.replace(key, "[key hidden]")
-    return _short(message)
+    return shorten(message)
 
 
 def _fold(text: str) -> str:
@@ -122,21 +108,21 @@ def _check_expectation(result: Any, expect: dict) -> tuple[bool, str]:
             else:
                 ok = False
             if wanted and not ok:
-                return False, f"expected a non-empty result, got {_short(repr(result))}"
+                return False, f"expected a non-empty result, got {shorten(repr(result))}"
         elif key == "startswith":
             if not isinstance(result, str) or not _fold(result).startswith(_fold(str(wanted))):
-                return False, f"expected text starting with {wanted!r}, got {_short(repr(result))}"
+                return False, f"expected text starting with {wanted!r}, got {shorten(repr(result))}"
         elif key == "contains":
             if isinstance(wanted, dict):
                 if not isinstance(result, dict):
                     return False, f"expected a dict, got {type(result).__name__}"
                 wrong = {k: result.get(k, "<missing>") for k, v in wanted.items() if not _holds(result.get(k), v)}
                 if wrong:
-                    return False, f"expected text containing {_short(repr(wanted))}, got {_short(repr(wrong))} for the differing keys"
+                    return False, f"expected text containing {shorten(repr(wanted))}, got {shorten(repr(wrong))} for the differing keys"
             elif isinstance(wanted, (list, tuple, set, frozenset)):
                 return False, f"contains must be a string or a mapping, got {type(wanted).__name__}"
             elif not _holds(result, wanted):
-                return False, f"expected text containing {wanted!r}, got {_short(repr(result))}"
+                return False, f"expected text containing {wanted!r}, got {shorten(repr(result))}"
         elif key == "keys":
             if not isinstance(result, dict):
                 return False, f"expected a dict, got {type(result).__name__}"
@@ -148,7 +134,7 @@ def _check_expectation(result: Any, expect: dict) -> tuple[bool, str]:
                 return False, f"expected a dict, got {type(result).__name__}"
             wrong = {k: result.get(k, "<missing>") for k, v in wanted.items() if k not in result or not _same(result[k], v)}
             if wrong:
-                return False, f"expected {_short(repr(wanted))}, got {_short(repr(wrong))} for the differing keys"
+                return False, f"expected {shorten(repr(wanted))}, got {shorten(repr(wrong))} for the differing keys"
         elif key == "at_least":
             if not isinstance(result, dict):
                 return False, f"expected a dict, got {type(result).__name__}"
@@ -156,7 +142,7 @@ def _check_expectation(result: Any, expect: dict) -> tuple[bool, str]:
                 actual = result.get(k, "<missing>")
                 # bool is an int subclass, so True would pass `>= 1`; refuse it
                 if isinstance(actual, bool) or not isinstance(actual, (int, float, Decimal)) or not actual >= v:
-                    return False, f"expected {k} >= {v}, got {_short(repr(actual))}"
+                    return False, f"expected {k} >= {v}, got {shorten(repr(actual))}"
         else:
             return False, f"unknown expectation {key!r}"
     return True, ""
@@ -164,7 +150,7 @@ def _check_expectation(result: Any, expect: dict) -> tuple[bool, str]:
 
 def _fresh_import(module_name: str):
     """Import `module_name` from the course root, dropping any cached copy first."""
-    root = str(local.ROOT)
+    root = str(ROOT)
     top = module_name.split(".")[0]
     for name in [n for n in sys.modules if n == top or n.startswith(top + ".")]:
         del sys.modules[name]
@@ -215,19 +201,19 @@ class AgentVerifier(BaseVerifier):
             # the `ANTHROPIC_API_KEY=` placeholder must not hide a key exported in the shell.
             from dotenv import dotenv_values
 
-            for key, value in dotenv_values(local.ROOT / ".env").items():
+            for key, value in dotenv_values(ROOT / ".env").items():
                 if value:
                     os.environ[key] = value
         with _default_model_env():
             return self._verify(exercise_path)
 
     def _verify(self, exercise_path: str) -> VerifyResult:
-        syntax_ok, syntax_error = local._check_syntax(exercise_path)
+        syntax_ok, syntax_error = check_syntax(exercise_path)
         if not syntax_ok:
             return VerifyResult(exercise_path=exercise_path, syntax_ok=False, syntax_error=syntax_error)
 
         try:
-            checks = _find_agent_checks(exercise_path)
+            checks = (find_item_spec(ROOT, exercise_path) or {}).get("agent_checks")
         except Exception as e:
             return self._failed(exercise_path, "config", f"could not read curriculum.yaml: {_describe_error(e)}")
         if not checks or not checks.get("fixed"):
@@ -237,14 +223,18 @@ class AgentVerifier(BaseVerifier):
         # The fixed check must test the learner's file and must never see the learner's key.
         env = {k: v for k, v in os.environ.items() if k not in ("EXERCISE_MODULE", "ANTHROPIC_API_KEY")}
         try:
-            output = local._run_pytest_raw(fixed, env)
+            output, code = run_pytest(ROOT, fixed, env=env)
+        except subprocess.TimeoutExpired as e:
+            return self._failed(exercise_path, "fixed check", f"{fixed} took longer than {e.timeout:g} seconds and was stopped. Is there an endless loop?")
         except Exception as e:
             return self._failed(exercise_path, "fixed check", f"could not run {fixed}: {_describe_error(e)}")
-        tests, extra = local._parse_pytest_output(output)
+        tests, extra = parse_pytest_output(output)
         if not tests:
-            detail = _collection_error(output)
+            detail = collection_error(output)
             message = f"pytest collected no tests from {fixed}" + (f": {detail}" if detail else " (import or syntax error?)")
             tests = [TestResult("fixed check", False, message)]
+        elif code != 0 and all(t.passed for t in tests):  # it died before it ran every test: no live call
+            tests.append(TestResult("fixed check", False, f"pytest stopped early with exit code {code}: {collection_error(output)}"))
 
         live = checks.get("live") or []
         if live and not all(t.passed for t in tests):
@@ -345,11 +335,11 @@ def _read_with(spec: dict) -> tuple[list[str], str]:
     """Return (resource names, error message) for a live spec's `with`."""
     entries = spec.get("with", ["client"])
     if not isinstance(entries, list):
-        return [], f"with must be a list of {' and/or '.join(RESOURCES)}, got {_short(repr(entries))}"
+        return [], f"with must be a list of {' and/or '.join(RESOURCES)}, got {shorten(repr(entries))}"
     seen: list[str] = []
     for entry in entries:
         if entry not in RESOURCES:
-            return [], f"with has an unknown entry {_short(repr(entry))}; allowed entries are {', '.join(RESOURCES)}"
+            return [], f"with has an unknown entry {shorten(repr(entry))}; allowed entries are {', '.join(RESOURCES)}"
         if entry in seen:
             return [], f"with lists {entry!r} more than once"
         seen.append(entry)
