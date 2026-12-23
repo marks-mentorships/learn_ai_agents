@@ -6,7 +6,7 @@ The CLI comes from [learn_engine](https://github.com/marks-mentorships/learn_eng
 
 ## Update the engine
 
-1. Change the tag in `pyproject.toml`: `learn-engine @ git+https://github.com/marks-mentorships/learn_engine@v0.1.1`.
+1. Change the tag in `pyproject.toml`: `learn-engine @ git+https://github.com/marks-mentorships/learn_engine@v0.1.2`.
 2. Run `uv lock` and `uv sync`.
 3. Run the tests and lint below. Read the engine's README for changed settings.
 

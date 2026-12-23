@@ -31,7 +31,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "anthropic" },
-    { name = "learn-engine", git = "https://github.com/marks-mentorships/learn_engine?rev=v0.1.1" },
+    { name = "learn-engine", git = "https://github.com/marks-mentorships/learn_engine?rev=v0.1.2" },
     { name = "markdown", specifier = ">=3.0" },
     { name = "mcp", specifier = ">=2.0" },
     { name = "python-dotenv" },
@@ -502,8 +502,8 @@ wheels = [
 
 [[package]]
 name = "learn-engine"
-version = "0.1.1"
-source = { git = "https://github.com/marks-mentorships/learn_engine?rev=v0.1.1#b8f085a162d94d99dd5c801bc4623150bbd52303" }
+version = "0.1.2"
+source = { git = "https://github.com/marks-mentorships/learn_engine?rev=v0.1.2#83b0ece0f2202e8a81f482ad20f0471ea5b5ebf8" }
 dependencies = [
     { name = "markdown" },
     { name = "pytest" },
