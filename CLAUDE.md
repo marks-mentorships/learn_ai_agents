@@ -1,3 +1,7 @@
+@AGENTS.md
+
+Everything below is the authoring guide: it applies only when a maintainer asks you to change the course itself, not when you help a learner.
+
 # learn_ai_agents: authoring guide
 
 An interactive, rustlings-style CLI course (`ai-agents-learn`) on building AI agents for data with the Anthropic Python SDK. Learners have finished [learn_snowflake](https://github.com/marks-mentorships/learn_snowflake), or run `ai-agents-learn setup` once to get the same Snowflake objects. Do not teach Python or SQL basics again.
